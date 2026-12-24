@@ -8,6 +8,7 @@ import pytest
 
 from nl2sql import semantic
 from nl2sql.database import Database
+from nl2sql.prompt import build_system_prompt
 
 REVENUE = "ROUND(SUM(i.quantity * i.unit_price - i.discount_amount), 2)"
 SALES = "FROM order_items i JOIN orders o USING (order_id) WHERE o.status <> 'cancelled'"
@@ -171,7 +172,7 @@ def test_main_year_is_where_most_orders_are(shadow_db):
     assert (profile.last_day, profile.main_year) == ("2026-01-01", "2025")
 
 
-def test_profile_does_not_list_free_text():
+def test_free_text_does_not_reach_the_prompt():
     con = sqlite3.connect(":memory:")
     con.executescript(
         """
@@ -180,7 +181,10 @@ def test_profile_does_not_list_free_text():
         CREATE TABLE orders (order_ts, coupon_code, status);
         CREATE TABLE returns (reason);
         INSERT INTO returns VALUES ('Müşteri uzun uzun derdini anlatmış ve telefon numarasını bırakmış');
+        INSERT INTO customers VALUES ('ANKARA'), ('Şehir alanına yazılmış, şehir adı olamayacak kadar uzun bir metin');
         """
     )
     profile = semantic.read_profile(con)
     assert profile.reasons == [] and profile.first_day == "" and profile.main_year == ""
+    prompt = build_system_prompt(profile, [])
+    assert "- Şehirler: Ankara\n" in prompt and "derdini" not in prompt and "olamayacak kadar" not in prompt

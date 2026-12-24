@@ -7,7 +7,7 @@ import math
 from collections import Counter
 from pathlib import Path
 
-from .semantic import VIEWS, Profile, fold
+from .semantic import MAX_VALUE_LENGTH, VIEWS, Profile, fold
 
 ACTIONS = ("query", "clarify", "refuse_write", "refuse_private", "no_data")
 FORMATS = ("money", "count", "decimal", "percent", "text")
@@ -119,13 +119,14 @@ Okuyan SQL bilmez, görünüm ve sütun adı yazma.
 def build_system_prompt(profile: Profile, behaviour_examples: list[dict]) -> str:
     """Aynı veritabanı için hep aynı metni üretir; sağlayıcının prompt önbelleği bundan yararlanır."""
     listed = lambda items: ", ".join(items) if items else "(listelenemeyecek kadar çok değer var)"
+    cities = {name for name in profile.cities.values() if name and len(name) <= MAX_VALUE_LENGTH}  # daha uzunu şehir adı değildir
     return SYSTEM_TEMPLATE.format(
         views="\n\n".join(_describe(view) for view in VIEWS),
         first_day=profile.first_day,
         last_day=profile.last_day,
         year=profile.main_year,
         categories=profile.categories,
-        cities=listed(sorted({name for name in profile.cities.values() if name}, key=fold)),
+        cities=listed(sorted(cities, key=fold)),
         statuses=listed(profile.statuses),
         coupons=listed(profile.coupons),
         reasons=listed(profile.reasons),
