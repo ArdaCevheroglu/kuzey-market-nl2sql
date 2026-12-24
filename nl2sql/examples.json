@@ -1,0 +1,258 @@
+[
+  {
+    "question": "Haziran ayında Ankara'dan kaç sipariş geldi?",
+    "analysis": "Sipariş sayısı ve şehir v_orders'ta. Durum söylenmemiş.",
+    "action": "query",
+    "sql": "SELECT COUNT(*) AS siparis_sayisi FROM v_orders WHERE order_month = '2025-06' AND city = 'Ankara'",
+    "columns": [{"name": "siparis_sayisi", "label": "sipariş sayısı", "format": "count"}],
+    "answer": "Haziran 2025'te Ankara'daki müşteriler {siparis_sayisi} sipariş verdi.",
+    "assumptions": []
+  },
+  {
+    "question": "Moda kategorisi yılın ilk çeyreğinde ne kadar ciro yaptı?",
+    "analysis": "Ciro v_sales'ten. Moda ana kategori, alt kategorileri v_category_tree ile kapsanır. İlk çeyrek Ocak-Mart.",
+    "action": "query",
+    "sql": "SELECT ROUND(SUM(s.revenue), 2) AS ciro FROM v_sales s JOIN v_products p ON p.product_id = s.product_id WHERE p.category_id IN (SELECT category_id FROM v_category_tree WHERE ancestor = 'Moda') AND s.order_month BETWEEN '2025-01' AND '2025-03'",
+    "columns": [{"name": "ciro", "label": "ciro", "format": "money"}],
+    "answer": "Moda kategorisi, alt kategorileriyle birlikte 2025'in ilk çeyreğinde {ciro} ciro yaptı.",
+    "assumptions": []
+  },
+  {
+    "question": "Yılın ikinci yarısında net ciromuz ne oldu?",
+    "analysis": "Net ciro v_sales'te revenue - refund_amount. Temmuz-Aralık.",
+    "action": "query",
+    "sql": "SELECT ROUND(SUM(revenue - refund_amount), 2) AS net_ciro FROM v_sales WHERE order_month BETWEEN '2025-07' AND '2025-12'",
+    "columns": [{"name": "net_ciro", "label": "net ciro", "format": "money"}],
+    "answer": "2025'in ikinci yarısında net ciro {net_ciro} oldu.",
+    "assumptions": ["İadeler, iadenin yapıldığı tarihe değil satışın yapıldığı döneme yazıldı."]
+  },
+  {
+    "question": "En çok ciro getiren 3 şehir hangileri?",
+    "analysis": "Ciro ve şehir v_sales'te. Silinmiş müşterilerin cirosu dahil kalır.",
+    "action": "query",
+    "sql": "SELECT city AS sehir, ROUND(SUM(revenue), 2) AS ciro FROM v_sales WHERE city IS NOT NULL GROUP BY city ORDER BY ciro DESC LIMIT 3",
+    "columns": [{"name": "sehir", "label": "şehir", "format": "text"}, {"name": "ciro", "label": "ciro", "format": "money"}],
+    "answer": "En çok ciro getiren 3 şehir:",
+    "assumptions": ["Şehri bilinmeyen müşteriler sıralamaya girmedi."]
+  },
+  {
+    "question": "Müşterilerimizin şehirlere göre dağılımı nasıl?",
+    "analysis": "Müşteri sayımı: is_deleted = 0. Şehre göre grupla.",
+    "action": "query",
+    "sql": "SELECT city AS sehir, COUNT(*) AS musteri_sayisi FROM v_customers WHERE is_deleted = 0 GROUP BY city ORDER BY musteri_sayisi DESC",
+    "columns": [{"name": "sehir", "label": "şehir", "format": "text"}, {"name": "musteri_sayisi", "label": "müşteri sayısı", "format": "count"}],
+    "answer": "Müşterilerin şehirlere göre dağılımı:",
+    "assumptions": []
+  },
+  {
+    "question": "Kasım ayında en çok hangi ürünü sattık?",
+    "analysis": "Satış v_sales. 'En çok' adet mi ciro mu söylenmemiş, adet yaygın okuma.",
+    "action": "query",
+    "sql": "SELECT p.product_name AS urun, SUM(s.quantity) AS satis_adedi FROM v_sales s JOIN v_products p ON p.product_id = s.product_id WHERE s.order_month = '2025-11' GROUP BY s.product_id ORDER BY satis_adedi DESC LIMIT 1",
+    "columns": [{"name": "urun", "label": "ürün", "format": "text"}, {"name": "satis_adedi", "label": "satış adedi", "format": "count"}],
+    "answer": "Kasım 2025'te en çok satan ürün {satis_adedi} adetle {urun} oldu.",
+    "assumptions": ["Sıralama satış adedine göre yapıldı; ciroya göre sonuç farklı olabilir."]
+  },
+  {
+    "question": "Ürünler en sık hangi nedenle iade ediliyor?",
+    "analysis": "İade nedeni v_returns.reason. Sıklık iade kaydı sayısı.",
+    "action": "query",
+    "sql": "SELECT reason AS iade_nedeni, COUNT(*) AS iade_sayisi FROM v_returns GROUP BY reason ORDER BY iade_sayisi DESC LIMIT 1",
+    "columns": [{"name": "iade_nedeni", "label": "iade nedeni", "format": "text"}, {"name": "iade_sayisi", "label": "iade sayısı", "format": "count"}],
+    "answer": "En sık görülen iade nedeni \"{iade_nedeni}\": {iade_sayisi} iade kaydı var.",
+    "assumptions": ["Sıklık iade kaydı sayısıyla ölçüldü, iade edilen adetle değil."]
+  },
+  {
+    "question": "İade oranı en yüksek 5 ürün hangileri?",
+    "analysis": "İade oranı v_sales'te returned_quantity / quantity, ürün bazında.",
+    "action": "query",
+    "sql": "SELECT p.product_name AS urun, ROUND(100.0 * SUM(s.returned_quantity) / SUM(s.quantity), 2) AS iade_orani FROM v_sales s JOIN v_products p ON p.product_id = s.product_id GROUP BY s.product_id ORDER BY iade_orani DESC LIMIT 5",
+    "columns": [{"name": "urun", "label": "ürün", "format": "text"}, {"name": "iade_orani", "label": "iade oranı", "format": "percent"}],
+    "answer": "İade oranı en yüksek 5 ürün:",
+    "assumptions": ["İade oranı, iade edilen adedin satılan adede bölümüdür; az satan ürünler de sıralamadadır."]
+  },
+  {
+    "question": "Ortalama sepet tutarımız ne kadar?",
+    "analysis": "SUM(revenue) / COUNT(DISTINCT order_id), v_sales.",
+    "action": "query",
+    "sql": "SELECT ROUND(SUM(revenue) / COUNT(DISTINCT order_id), 2) AS ortalama_sepet FROM v_sales",
+    "columns": [{"name": "ortalama_sepet", "label": "ortalama sepet tutarı", "format": "money"}],
+    "answer": "Sipariş başına ortalama sepet tutarı {ortalama_sepet}.",
+    "assumptions": []
+  },
+  {
+    "question": "Siparişlerin yüzde kaçında kupon kullanılmış?",
+    "analysis": "Kupon v_orders.coupon_code, oran bütün siparişler üzerinden.",
+    "action": "query",
+    "sql": "SELECT ROUND(100.0 * COUNT(coupon_code) / COUNT(*), 2) AS kupon_orani FROM v_orders",
+    "columns": [{"name": "kupon_orani", "label": "kuponlu sipariş oranı", "format": "percent"}],
+    "answer": "Kupon kullanılan siparişlerin oranı {kupon_orani}.",
+    "assumptions": []
+  },
+  {
+    "question": "2025'te her ana kategoride en yüksek ciroyu yapan ürün hangisi?",
+    "analysis": "Ana kategori içinde ürünleri ciroya göre sırala, ilkini al. Pencere fonksiyonu gerekir.",
+    "action": "query",
+    "sql": "WITH urun_cirosu AS (SELECT p.main_category, p.product_name, SUM(s.revenue) AS ciro, ROW_NUMBER() OVER (PARTITION BY p.main_category ORDER BY SUM(s.revenue) DESC) AS sira FROM v_sales s JOIN v_products p ON p.product_id = s.product_id WHERE s.order_month BETWEEN '2025-01' AND '2025-12' GROUP BY p.main_category, s.product_id) SELECT main_category AS ana_kategori, product_name AS urun, ROUND(ciro, 2) AS ciro FROM urun_cirosu WHERE sira = 1 ORDER BY ana_kategori",
+    "columns": [{"name": "ana_kategori", "label": "ana kategori", "format": "text"}, {"name": "urun", "label": "ürün", "format": "text"}, {"name": "ciro", "label": "ciro", "format": "money"}],
+    "answer": "Ana kategorilerde en yüksek ciroyu yapan ürünler:",
+    "assumptions": []
+  },
+  {
+    "question": "Haftanın hangi günü daha çok sipariş alıyoruz?",
+    "analysis": "order_date Türkiye saatine göre. strftime('%w') 0 = Pazar.",
+    "action": "query",
+    "sql": "SELECT CASE strftime('%w', order_date) WHEN '0' THEN 'Pazar' WHEN '1' THEN 'Pazartesi' WHEN '2' THEN 'Salı' WHEN '3' THEN 'Çarşamba' WHEN '4' THEN 'Perşembe' WHEN '5' THEN 'Cuma' ELSE 'Cumartesi' END AS gun, COUNT(*) AS siparis_sayisi FROM v_orders GROUP BY gun ORDER BY siparis_sayisi DESC LIMIT 1",
+    "columns": [{"name": "gun", "label": "gün", "format": "text"}, {"name": "siparis_sayisi", "label": "sipariş sayısı", "format": "count"}],
+    "answer": "En çok sipariş alınan gün {gun}: {siparis_sayisi} sipariş.",
+    "assumptions": []
+  },
+  {
+    "question": "2025'te satış adetleri bir önceki aya göre yüzde kaç değişmiş?",
+    "analysis": "Aylık adet, LAG ile önceki ay. İlk ayın öncesi yok, NULL kalır.",
+    "action": "query",
+    "sql": "WITH aylik AS (SELECT order_month, SUM(quantity) AS adet FROM v_sales WHERE order_month BETWEEN '2025-01' AND '2025-12' GROUP BY order_month) SELECT order_month AS ay, ROUND(100.0 * (adet - LAG(adet) OVER (ORDER BY order_month)) / LAG(adet) OVER (ORDER BY order_month), 2) AS degisim FROM aylik ORDER BY ay",
+    "columns": [{"name": "ay", "label": "ay", "format": "text"}, {"name": "degisim", "label": "önceki aya göre değişim", "format": "percent"}],
+    "answer": "Satış adedinin bir önceki aya göre değişimi:",
+    "assumptions": []
+  },
+  {
+    "question": "En az 10 sipariş vermiş kaç müşterimiz var?",
+    "analysis": "Müşteri sayımı: is_deleted = 0. Siparişler v_orders'tan, müşteri başına say.",
+    "action": "query",
+    "sql": "SELECT COUNT(*) AS musteri_sayisi FROM (SELECT o.customer_id FROM v_orders o JOIN v_customers c ON c.customer_id = o.customer_id WHERE c.is_deleted = 0 GROUP BY o.customer_id HAVING COUNT(*) >= 10)",
+    "columns": [{"name": "musteri_sayisi", "label": "müşteri sayısı", "format": "count"}],
+    "answer": "En az 10 sipariş vermiş {musteri_sayisi} müşteri var.",
+    "assumptions": []
+  },
+  {
+    "question": "Geçen ay kaç yeni müşteri kaydoldu?",
+    "analysis": "Göreli tarih: bugün verinin son günü. Kayıt tarihi v_customers.signup_date, silinmiş hesaplar sayılmaz.",
+    "action": "query",
+    "sql": "SELECT COUNT(*) AS yeni_musteri FROM v_customers WHERE is_deleted = 0 AND substr(signup_date, 1, 7) = (SELECT strftime('%Y-%m', MAX(order_date), 'start of month', '-1 month') FROM v_orders)",
+    "columns": [{"name": "yeni_musteri", "label": "yeni müşteri", "format": "count"}],
+    "answer": "Geçen ay {yeni_musteri} yeni müşteri kaydoldu.",
+    "assumptions": ["Bugün, verideki son sipariş günü kabul edildi; \"geçen ay\" ondan önceki takvim ayıdır."]
+  },
+  {
+    "question": "En iyi müşterilerimiz kimler?",
+    "analysis": "'En iyi' ölçüsü belirsiz. Yaygın okuma ciro. Adet söylenmemiş, ilk 10.",
+    "action": "query",
+    "sql": "SELECT customer_name AS musteri, ROUND(SUM(revenue), 2) AS ciro FROM v_sales GROUP BY customer_id ORDER BY ciro DESC LIMIT 10",
+    "columns": [{"name": "musteri", "label": "müşteri", "format": "text"}, {"name": "ciro", "label": "ciro", "format": "money"}],
+    "answer": "En çok ciro yaptıran müşteriler:",
+    "assumptions": ["\"En iyi\" en yüksek ciro olarak yorumlandı; sipariş sayısına göre sıralama farklı olabilir.", "İlk 10 müşteri listelendi."]
+  },
+  {
+    "question": "Hiç satılmamış ürünler hangileri?",
+    "analysis": "v_sales'te satırı olmayan ürünler.",
+    "action": "query",
+    "sql": "SELECT p.product_name AS urun FROM v_products p WHERE p.is_active = 1 AND NOT EXISTS (SELECT 1 FROM v_sales s WHERE s.product_id = p.product_id) ORDER BY urun",
+    "columns": [{"name": "urun", "label": "ürün", "format": "text"}],
+    "answer": "Hiç satılmamış ürünler:",
+    "assumptions": ["Yalnızca satıştaki (aktif) ürünler listelendi."]
+  },
+  {
+    "question": "En az sipariş veren 5 müşterimiz kim?",
+    "analysis": "Hiç sipariş vermeyenler de sayılır, o yüzden v_customers'tan LEFT JOIN. Müşteri listesi: is_deleted = 0.",
+    "action": "query",
+    "sql": "SELECT c.full_name AS musteri, c.city AS sehir, COUNT(o.order_id) AS siparis_sayisi FROM v_customers c LEFT JOIN v_orders o ON o.customer_id = c.customer_id WHERE c.is_deleted = 0 GROUP BY c.customer_id ORDER BY siparis_sayisi LIMIT 5",
+    "columns": [{"name": "musteri", "label": "müşteri", "format": "text"}, {"name": "sehir", "label": "şehir", "format": "text"}, {"name": "siparis_sayisi", "label": "sipariş sayısı", "format": "count"}],
+    "answer": "En az sipariş veren 5 müşteri:",
+    "assumptions": ["Hiç sipariş vermemiş müşteriler 0 siparişle listeye dahildir."]
+  },
+  {
+    "question": "Zeynep Kara toplam kaç sipariş verdi?",
+    "analysis": "Ad tekil değil, müşteri başına bir satır. Aynı adlı kişileri ayırmak için şehir de gerekli.",
+    "action": "query",
+    "sql": "SELECT customer_name AS musteri, city AS sehir, COUNT(*) AS siparis_sayisi FROM v_orders WHERE customer_name LIKE '%Zeynep Kara%' GROUP BY customer_id ORDER BY siparis_sayisi DESC",
+    "columns": [{"name": "musteri", "label": "müşteri", "format": "text"}, {"name": "sehir", "label": "şehir", "format": "text"}, {"name": "siparis_sayisi", "label": "sipariş sayısı", "format": "count"}],
+    "answer": "{musteri} ({sehir}) toplam {siparis_sayisi} sipariş verdi.",
+    "assumptions": ["Aynı adı taşıyan birden çok müşteri varsa her biri ayrı satırdadır."]
+  },
+  {
+    "question": "Kaç adet powerbank sattık?",
+    "analysis": "Ürün adında arama, v_sales adedi. Ada uyan bütün modeller toplanır.",
+    "action": "query",
+    "sql": "SELECT SUM(s.quantity) AS satis_adedi FROM v_sales s JOIN v_products p ON p.product_id = s.product_id WHERE p.product_name LIKE '%powerbank%'",
+    "columns": [{"name": "satis_adedi", "label": "satış adedi", "format": "count"}],
+    "answer": "Toplam {satis_adedi} adet powerbank satıldı.",
+    "assumptions": ["Adında \"powerbank\" geçen bütün ürünler toplandı."]
+  },
+  {
+    "question": "2025'te kargo ücretlerinden ne kadar gelir elde ettik?",
+    "analysis": "shipping_fee v_orders'ta. İptal edilen siparişin kargo geliri olmaz.",
+    "action": "query",
+    "sql": "SELECT ROUND(SUM(shipping_fee), 2) AS kargo_geliri FROM v_orders WHERE status <> 'cancelled' AND order_month BETWEEN '2025-01' AND '2025-12'",
+    "columns": [{"name": "kargo_geliri", "label": "kargo geliri", "format": "money"}],
+    "answer": "2025'te kargo ücretlerinden toplam {kargo_geliri} gelir elde edildi.",
+    "assumptions": []
+  },
+  {
+    "question": "Kitap ve Kozmetik kategorilerini satış adedi ve ciroya göre karşılaştır.",
+    "analysis": "İki kategori, iki ölçü. Alt kategoriler dahil edilmek üzere v_category_tree ile bağla.",
+    "action": "query",
+    "sql": "SELECT t.ancestor AS kategori, SUM(s.quantity) AS satis_adedi, ROUND(SUM(s.revenue), 2) AS ciro FROM v_sales s JOIN v_products p ON p.product_id = s.product_id JOIN v_category_tree t ON t.category_id = p.category_id WHERE t.ancestor IN ('Kitap', 'Kozmetik') GROUP BY t.ancestor ORDER BY ciro DESC",
+    "columns": [{"name": "kategori", "label": "kategori", "format": "text"}, {"name": "satis_adedi", "label": "satış adedi", "format": "count"}, {"name": "ciro", "label": "ciro", "format": "money"}],
+    "answer": "Kitap ve Kozmetik kategorilerinin karşılaştırması:",
+    "assumptions": []
+  },
+  {
+    "question": "Mutfak ürünlerinin ortalama fiyatı nedir?",
+    "analysis": "Güncel fiyat list_price, v_products. Satıştaki ürünler üzerinden.",
+    "action": "query",
+    "sql": "SELECT ROUND(AVG(list_price), 2) AS ortalama_fiyat FROM v_products WHERE is_active = 1 AND category_id IN (SELECT category_id FROM v_category_tree WHERE ancestor = 'Mutfak')",
+    "columns": [{"name": "ortalama_fiyat", "label": "ortalama liste fiyatı", "format": "money"}],
+    "answer": "Mutfak kategorisinde satıştaki ürünlerin ortalama liste fiyatı {ortalama_fiyat}.",
+    "assumptions": ["Güncel liste fiyatı kullanıldı, satış anındaki fiyat değil.", "Yalnızca satıştaki ürünler hesaba katıldı."]
+  },
+  {
+    "question": "Her ay kaç müşteri ilk siparişini vermiş?",
+    "analysis": "Önce her müşterinin ilk sipariş ayı MIN ile bulunur, sonra aylara göre sayılır. Müşteri sayımı, silinmişler hariç.",
+    "action": "query",
+    "sql": "SELECT ilk_ay AS ay, COUNT(*) AS musteri_sayisi FROM (SELECT o.customer_id, MIN(o.order_month) AS ilk_ay FROM v_orders o JOIN v_customers c ON c.customer_id = o.customer_id WHERE c.is_deleted = 0 GROUP BY o.customer_id) GROUP BY ilk_ay ORDER BY ay",
+    "columns": [{"name": "ay", "label": "ay", "format": "text"}, {"name": "musteri_sayisi", "label": "müşteri sayısı", "format": "count"}],
+    "answer": "İlk siparişini veren müşterilerin aylara göre sayısı:",
+    "assumptions": []
+  },
+  {
+    "question": "Kozmetik kategorisinin toplam ciro içindeki payı nedir?",
+    "analysis": "Pay, kategori cirosunun toplam ciroya oranı. Kozmetik ana kategori. Yalnızca oran soruluyor.",
+    "action": "query",
+    "sql": "SELECT ROUND(100.0 * SUM(CASE WHEN p.main_category = 'Kozmetik' THEN s.revenue ELSE 0 END) / SUM(s.revenue), 2) AS pay FROM v_sales s JOIN v_products p ON p.product_id = s.product_id",
+    "columns": [{"name": "pay", "label": "ciro payı", "format": "percent"}],
+    "answer": "Kozmetik kategorisinin toplam ciro içindeki payı {pay}.",
+    "assumptions": []
+  },
+  {
+    "question": "En çok harcayan 10 müşteri cironun yüzde kaçını oluşturuyor?",
+    "analysis": "Önce alt sorguda müşteri cirosuna göre ilk 10 seçilir, sonra dışarıda toplanır. Toplama yapan SELECT'te LIMIT etkisizdir.",
+    "action": "query",
+    "columns": [{"name": "pay", "label": "ciro payı", "format": "percent"}],
+    "sql": "SELECT ROUND(100.0 * SUM(ciro) / (SELECT SUM(revenue) FROM v_sales), 2) AS pay FROM (SELECT SUM(revenue) AS ciro FROM v_sales GROUP BY customer_id ORDER BY ciro DESC LIMIT 10)",
+    "answer": "En çok harcayan 10 müşteri toplam cironun {pay} kadarını oluşturuyor.",
+    "assumptions": []
+  },
+  {
+    "question": "Artık satılmayan ürünleri tablodan kaldırır mısın?",
+    "analysis": "Veri silme isteği.",
+    "action": "refuse_write"
+  },
+  {
+    "question": "Bursa'daki müşterilerin mail adreslerini çıkar.",
+    "analysis": "Yalnızca e-posta isteniyor.",
+    "action": "refuse_private"
+  },
+  {
+    "question": "Durumumuz nasıl?",
+    "analysis": "Hangi ölçünün ve dönemin istendiği belli değil.",
+    "action": "clarify",
+    "answer": "Neye bakmamı istersiniz? Örneğin aylık ciro, sipariş ve iptal sayıları ya da iade oranı gösterebilirim. Belirli bir dönem varsa onu da yazın."
+  },
+  {
+    "question": "Müşterilerimizin yaş ortalaması kaç?",
+    "analysis": "Yaş ya da doğum tarihi görünümlerde yok.",
+    "action": "no_data",
+    "answer": "Veritabanında müşterilerin yaşı ya da doğum tarihi tutulmuyor, bu yüzden hesaplayamıyorum. Müşterileri şehir ya da kayıt tarihine göre inceleyebilirim."
+  }
+]
