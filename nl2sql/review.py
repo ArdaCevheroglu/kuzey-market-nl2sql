@@ -45,7 +45,7 @@ _REQUIRED = (
     (
         r"\bnet (?:ciro|gelir|satis)",
         r"\brefund_amount\b",
-        "Net ciro, iade edilen tutar düşülmüş cirodur: SUM(revenue - refund_amount).",
+        "Net ciro, iade edilen tutar (refund_amount) düşülmüş cirodur.",
     ),
 )
 
@@ -101,7 +101,7 @@ def find_problems(question: str, sql: str, known_values: list[str]) -> list[str]
         advice for pattern, required, advice in _REQUIRED if re.search(pattern, asked) and not re.search(required, written)
     ]
     if re.search(r"\bciro", asked) and not re.search(r"\bnet\b|\biade", asked) and "refund_amount" in written:
-        problems.append("Soru net ciro demiyor. Ciro denince iadeler düşülmez: refund_amount'u çıkar, SUM(revenue) kullan.")
+        problems.append("Soru net ciro demiyor. Ciro denince iadeler düşülmez, refund_amount'u hesaptan çıkar.")
     if (year := _WHOLE_YEAR.search(written)) and not _TIME_WORD.search(asked):
         problems.append(f"Soruda dönem geçmiyor ama sorgu yalnızca {year[1] or year[2]} yılını alıyor. Yıl koşulunu kaldır, bütün veriyi kullan.")
     problems += [advice for pattern, advice in _MISTAKES if re.search(pattern, written)]
@@ -135,7 +135,7 @@ def _multiplies_rows_by_category(written: str) -> bool:
 
 
 def _merges_namesakes(written: str) -> bool:
-    if not _NAME_FILTER.search(written) or not re.search(r"\bv_(?:sales|orders|returns|cancelled_items)\b", written):
+    if not _NAME_FILTER.search(written) or not re.search(r"\b(?:v_)?(?:sales|orders|returns|cancelled_items)\b", written):
         return False
     grouped = re.search(r"\bgroup by [^()]*\bcustomer_id\b", written)
     return "city" not in written or bool(_TOTAL.search(written) and not grouped)
