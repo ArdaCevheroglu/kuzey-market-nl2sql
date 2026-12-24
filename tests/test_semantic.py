@@ -44,8 +44,11 @@ def test_every_order_line_is_either_sold_or_cancelled(pair):
 
 def test_partial_returns_do_not_duplicate_revenue(pair):
     db, raw = pair
-    refunds = "SELECT ROUND(SUM(r.refund_amount), 2) FROM returns r JOIN order_items i USING (order_item_id) JOIN orders o USING (order_id) WHERE o.status <> 'cancelled'"
-    assert db.run("SELECT ROUND(SUM(refund_amount), 2) FROM v_sales").rows == raw(refunds)
+    refunds = raw(
+        "SELECT ROUND(SUM(r.refund_amount), 2) FROM returns r JOIN order_items i USING (order_item_id) "
+        "JOIN orders o USING (order_id) WHERE o.status <> 'cancelled'"
+    )
+    assert db.run("SELECT ROUND(SUM(refund_amount), 2) FROM v_sales").rows == refunds
     assert db.run("SELECT COUNT(*) FROM v_sales").rows == raw(f"SELECT COUNT(*) {SALES}")
 
 
