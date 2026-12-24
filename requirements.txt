@@ -1,0 +1,2 @@
+# Yalnızca Claude seçilirse gerekir. Gemini ve yerel model standart kütüphaneyle çalışır.
+anthropic==2.25.0
