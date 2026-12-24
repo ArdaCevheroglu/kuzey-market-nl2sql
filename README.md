@@ -126,6 +126,8 @@ flowchart TB
 | Soruya göre şema seçimi yok | Sekiz görünümün anlatımı kısa. Sabit prompt sağlayıcı önbelleğinden yararlanır, yanlış görünüm seçme riski oluşmaz | Tablo sayısı arttığında gerekir ([tasarım notu](docs/TASARIM_NOTU.md)) |
 | LangChain benzeri çatı yok | Akış tek dosyada ve 200 satırdan kısa, her adım okunup test edilebiliyor | Yeni sağlayıcı istemcisi elle yazılır |
 
+İlk kararın etkisi ölçüldü. Aynı 29 soruda tam sürüm 28, örnek sorular çıkarılınca 25, görünümler de çıkarılınca 18 doğru yanıt verdi ([karşılaştırma](docs/DEGERLENDIRME.md#karşılaştırma)).
+
 ## Güvenlik
 
 | Girişim | Durduran katman |

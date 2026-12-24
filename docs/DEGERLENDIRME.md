@@ -117,6 +117,27 @@ Bunlar bilerek düzeltilmedi, çünkü ayrılmış sorulara bakılarak yapılan 
 
 Geliştirme sorularından "Ciro bir önceki aya göre en çok hangi ayda arttı ve artış kaç TL?" de hâlâ bazen sorulmayan bir sütunla dönüyor.
 
+## Karşılaştırma
+
+Görünümlerin ve örnek soruların katkısını görmek için aynı 29 soru iki sadeleştirilmiş sürüme de soruldu. Model, koruma ve düzeltme döngüsü üçünde de aynı, ölçüm ikinci veritabanında:
+
+| Sürüm | Örnek dosya | Ayrılmış sorular | Toplam | Ortanca süre | Yeniden deneme isteyen |
+|---|---|---|---|---|---|
+| Tam sürüm | 7/7 | 21/22 | 28/29 | 21 sn | 3 |
+| Örnek sorular çıkarıldı | 7/7 | 18/22 | 25/29 | 19 sn | 5 |
+| Görünümler de çıkarıldı: model ham tabloları görüyor, aynı kurallar prompt'ta yazılı | 5/7 | 13/22 | 18/29 | 39 sn | 14 |
+
+Görünümsüz sürümün yanlışlarının çoğu, prompt'ta yazdığı halde uygulanmayan kurallardan geldi:
+
+- Türkiye saati dört soruda atlandı ya da ters yöne uygulandı. 2025 cirosu 97,28 yerine 96,94 milyon TL çıktı.
+- Kategori ağacının alt düzeyleri iki soruda eksik kaldı. Elektronik cirosu 79,55 yerine 66,18 milyon TL çıktı.
+- Aynı satırın birden çok iadesi satırla doğrudan birleştirildi, aylık net ciro şişti.
+- İzmir'in dört yazımından biri unutuldu.
+
+Türkiye saatini düzeltmek 2025 cirosunu ve toplam indirimi, iadeleri önce toplamak aylık net ciroyu referansla birebir eşitledi. Hatalardan biri tartışmalı: siparişle iade arasındaki süre gün yerine saat farkıyla hesaplandı (13,55 yerine 13,09 gün).
+
+Örnek soruları çıkarmak sonucu 3, görünümleri de çıkarmak 7 soru daha düşürdü. Zor sorularda fark daha belirgin: sırasıyla 8/8, 6/8 ve 2/8. Üç soruluk fark bu kadar küçük bir sette rastlantı da olabilir. Görünümsüz sürümün prompt'u bir kez yazıldı ve geliştirme sorularıyla iyileştirilmedi, bu yüzden aradaki fark olduğundan büyük görünebilir.
+
 ## Süre ve maliyet
 
 Yerel modelde bir soru ortanca 21 saniye sürdü. 29 sorunun 26'sı 37 saniyenin altında kaldı; ikinci deneme isteyen üç soru 43 ile 64 saniye arasında tamamlandı. Soru başına ortalama 4.154 girdi ve 171 çıktı token'ı harcandı.
