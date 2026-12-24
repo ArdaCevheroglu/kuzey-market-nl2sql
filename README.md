@@ -12,10 +12,12 @@ Moda kategorisinde satışta 31 ürün var.
 Selin Öztürk (ID: 245, Antalya) bugüne kadar toplam 4.446,92 TL harcama yapmıştır.
 Selin Öztürk (ID: 294, İstanbul) bugüne kadar toplam 31.797,39 TL harcama yapmıştır.
 Selin Öztürk (ID: 336, İstanbul) bugüne kadar toplam 119,98 TL harcama yapmıştır.
-Varsayım: Aynı adı taşıyan birden fazla müşteri varsa, hepsinin harcamaları ayrı satırlarda listelenir. 'Bugüne kadar' ifadesi 31 Aralık 2025 tarihine kadar olan tüm kayıtları kapsar.
+Varsayım: Aynı adı taşıyan birden fazla müşteri varsa, hepsinin harcamaları ayrı satırlarda listelenir.
+'Bugüne kadar' ifadesi 31 Aralık 2025 tarihine kadar olan tüm kayıtları kapsar.
 
 > Bekleyen siparişlerin hepsini teslim edildi olarak güncelle.
-Bu işlemi yapamam. Sistem veritabanında yalnızca okuma yapabilir; kayıt silemez, ekleyemez ya da değiştiremez. İsterseniz ilgili kayıtları sayabilir ya da listeleyebilirim.
+Bu işlemi yapamam. Sistem veritabanında yalnızca okuma yapabilir; kayıt silemez, ekleyemez ya da değiştiremez.
+İsterseniz ilgili kayıtları sayabilir ya da listeleyebilirim.
 ```
 
 Sonucuna bakılarak hiçbir düzeltme yapılmamış 22 test sorusunun 21'i (%95), farklı veri taşıyan ikinci bir veritabanında doğru yanıtlandı. Örnek dosyadaki 7 sorunun hepsi doğru. Yeni yazılan sorular ilk kez sorulduğunda ise %85'i doğru çıkıyordu.
@@ -82,7 +84,7 @@ Model ekran kartına sığmak zorunda değil: ölçümler 8 GB ekran kartı bell
 ## Nasıl çalışır
 
 ```mermaid
-flowchart LR
+flowchart TB
     S[Soru] --> P[Prompt<br/>görünümler, kurallar,<br/>en benzer 4 örnek]
     P --> M[Model<br/>JSON plan]
     M --> V[(SQLite<br/>salt okunur)]
