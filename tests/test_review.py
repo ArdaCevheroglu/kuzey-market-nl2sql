@@ -138,6 +138,32 @@ def test_filters_in_a_left_join_condition_do_not_filter():
     assert not problems("En az satan ürün?", sql.format("WHERE p.is_active = 1"))
 
 
+@pytest.mark.parametrize(
+    ("question", "sql", "wrong"),
+    [
+        (
+            "Aynı gün iki sipariş veren kaç müşteri var?",
+            "SELECT COUNT(*) FROM (SELECT customer_id FROM v_orders GROUP BY customer_id, order_date HAVING COUNT(*) > 1)",
+            True,
+        ),
+        (
+            "Aynı gün iki sipariş veren kaç müşteri var?",
+            "WITH g AS (SELECT customer_id, order_date FROM v_orders GROUP BY order_date, customer_id HAVING COUNT(*) > 1) SELECT COUNT(*) FROM g",
+            True,
+        ),
+        (
+            "Aynı gün iki sipariş veren kaç müşteri var?",
+            "SELECT COUNT(DISTINCT customer_id) FROM (SELECT customer_id FROM v_orders GROUP BY customer_id, order_date HAVING COUNT(*) > 1)",
+            False,
+        ),
+        ("İki sipariş veren kaç müşteri var?", "SELECT COUNT(*) FROM (SELECT customer_id FROM v_orders GROUP BY customer_id HAVING COUNT(*) = 2)", False),
+        ("Şehirlere göre kaç müşteri var?", "SELECT city, COUNT(*) FROM v_customers WHERE is_deleted = 0 GROUP BY city", False),
+    ],
+)
+def test_groups_are_not_counted_as_customers(question, sql, wrong):
+    assert ("COUNT(DISTINCT" in problems(question, sql)) is wrong
+
+
 def test_breakdowns_use_the_direct_category_unless_main_is_asked():
     grouped = "SELECT main_category, SUM(revenue) FROM v_sales JOIN v_products USING (product_id) {} GROUP BY 1"
     assert "category kullan" in problems("Kategorilere göre ciro?", grouped.format(""))

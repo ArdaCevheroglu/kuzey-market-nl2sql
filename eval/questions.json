@@ -466,5 +466,69 @@
     "question": "Bir siparişte en fazla kaç farklı ürün var?",
     "gold_sql": "SELECT MAX(n) FROM (SELECT COUNT(DISTINCT product_id) AS n FROM order_items GROUP BY order_id)",
     "also_ok": ["SELECT MAX(n) FROM (SELECT COUNT(DISTINCT i.product_id) AS n FROM order_items i JOIN orders o ON o.order_id = i.order_id WHERE o.status <> 'cancelled' GROUP BY i.order_id)"]
+  },
+  {
+    "id": "E45", "split": "dev", "level": "orta", "topic": "net ciro",
+    "question": "Moda kategorisinde net ciro ne kadar?",
+    "gold_sql": "WITH RECURSIVE t(root, id) AS (SELECT name, category_id FROM categories UNION ALL SELECT t.root, c.category_id FROM categories c JOIN t ON c.parent_id = t.id) SELECT ROUND(SUM(i.quantity * i.unit_price - i.discount_amount - (SELECT COALESCE(SUM(r.refund_amount), 0) FROM returns r WHERE r.order_item_id = i.order_item_id)), 2) FROM order_items i JOIN orders o ON o.order_id = i.order_id JOIN products p ON p.product_id = i.product_id WHERE o.status <> 'cancelled' AND p.category_id IN (SELECT id FROM t WHERE root = 'Moda')"
+  },
+  {
+    "id": "E46", "split": "dev", "level": "orta", "topic": "kupon",
+    "question": "Kasım ayında KASIM20 kuponuyla yapılan ciro ne kadar?",
+    "gold_sql": "SELECT ROUND(SUM(i.quantity * i.unit_price - i.discount_amount), 2) FROM order_items i JOIN orders o ON o.order_id = i.order_id WHERE o.status <> 'cancelled' AND strftime('%Y-%m', o.order_ts, '+3 hours') = '2025-11' AND o.coupon_code = 'KASIM20'"
+  },
+  {
+    "id": "E47", "split": "dev", "level": "kolay", "topic": "kargo",
+    "question": "Kargo ücreti alınmayan kaç sipariş var?",
+    "gold_sql": "SELECT COUNT(*) FROM orders WHERE shipping_fee = 0",
+    "also_ok": ["SELECT COUNT(*) FROM orders WHERE shipping_fee = 0 AND status <> 'cancelled'"]
+  },
+  {
+    "id": "E48", "split": "dev", "level": "kolay", "topic": "sipariş durumu",
+    "question": "Siparişlerin durumlara göre sayısı nedir?",
+    "gold_sql": "SELECT status, COUNT(*) FROM orders GROUP BY status"
+  },
+  {
+    "id": "E49", "split": "dev", "level": "zor", "topic": "oran",
+    "question": "Hangi ayda siparişlerin en büyük bölümü iptal edildi, oranı yüzde kaç?",
+    "gold_sql": "SELECT strftime('%Y-%m', o.order_ts, '+3 hours') AS ay, ROUND(100.0 * SUM(o.status = 'cancelled') / COUNT(*), 2) AS oran FROM orders o GROUP BY ay ORDER BY oran DESC LIMIT 1",
+    "also_ok": ["SELECT strftime('%Y-%m', o.order_ts, '+3 hours') AS ay, ROUND(100.0 * SUM(o.status = 'cancelled') / COUNT(*), 2) AS oran FROM orders o WHERE strftime('%Y', o.order_ts, '+3 hours') = '2025' GROUP BY ay ORDER BY oran DESC LIMIT 1"]
+  },
+  {
+    "id": "E50", "split": "dev", "level": "orta", "topic": "ana kategori",
+    "question": "Her ana kategoride satışta olan kaç ürün var?",
+    "gold_sql": "WITH RECURSIVE t(root, id) AS (SELECT name, category_id FROM categories UNION ALL SELECT t.root, c.category_id FROM categories c JOIN t ON c.parent_id = t.id) SELECT t.root, COUNT(*) FROM products p JOIN t ON t.id = p.category_id WHERE p.is_active = 1 AND t.root IN (SELECT name FROM categories WHERE parent_id IS NULL) GROUP BY t.root"
+  },
+  {
+    "id": "E51", "split": "dev", "level": "zor", "topic": "çoklu koşul",
+    "question": "Aynı gün birden fazla sipariş veren kaç müşteri var?",
+    "gold_sql": "SELECT COUNT(DISTINCT customer_id) FROM (SELECT o.customer_id, date(o.order_ts, '+3 hours') AS d FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE c.is_deleted = 0 GROUP BY 1, 2 HAVING COUNT(*) > 1)",
+    "also_ok": ["SELECT COUNT(DISTINCT customer_id) FROM (SELECT o.customer_id, date(o.order_ts, '+3 hours') AS d FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE c.is_deleted = 0 AND o.status <> 'cancelled' GROUP BY 1, 2 HAVING COUNT(*) > 1)"]
+  },
+  {
+    "id": "E52", "split": "dev", "level": "orta", "topic": "fiyat",
+    "question": "Fiyatı ortalamanın üzerinde olan kaç ürün satışta?",
+    "gold_sql": "SELECT COUNT(*) FROM products WHERE is_active = 1 AND list_price > (SELECT AVG(list_price) FROM products WHERE is_active = 1)",
+    "also_ok": ["SELECT COUNT(*) FROM products WHERE is_active = 1 AND list_price > (SELECT AVG(list_price) FROM products)"]
+  },
+  {
+    "id": "E53", "split": "dev", "level": "orta", "topic": "indirim",
+    "question": "Sipariş başına ortalama indirim kaç TL?",
+    "gold_sql": "SELECT ROUND(SUM(i.discount_amount) / COUNT(DISTINCT o.order_id), 2) FROM order_items i JOIN orders o ON o.order_id = i.order_id WHERE o.status <> 'cancelled'"
+  },
+  {
+    "id": "E54", "split": "dev", "level": "orta", "topic": "pasif ürün",
+    "question": "Satıştan kaldırılmış ürünlerden 2025'te ne kadar ciro elde ettik?",
+    "gold_sql": "SELECT ROUND(SUM(i.quantity * i.unit_price - i.discount_amount), 2) FROM order_items i JOIN orders o ON o.order_id = i.order_id JOIN products p ON p.product_id = i.product_id WHERE o.status <> 'cancelled' AND p.is_active = 0 AND strftime('%Y', o.order_ts, '+3 hours') = '2025'"
+  },
+  {
+    "id": "E55", "split": "dev", "level": "zor", "topic": "eşit değerler",
+    "question": "En çok farklı ürün satın alan müşteri kim, kaç farklı ürün almış?",
+    "gold_sql": "WITH m AS (SELECT c.customer_id, c.full_name AS ad, COUNT(DISTINCT i.product_id) AS n FROM order_items i JOIN orders o ON o.order_id = i.order_id JOIN customers c ON c.customer_id = o.customer_id WHERE o.status <> 'cancelled' GROUP BY c.customer_id) SELECT ad, n FROM m WHERE n = (SELECT MAX(n) FROM m)"
+  },
+  {
+    "id": "E56", "split": "dev", "level": "orta", "topic": "sipariş tutarı",
+    "question": "Bekleyen siparişlerin toplam tutarı ne kadar?",
+    "gold_sql": "SELECT ROUND(SUM(i.quantity * i.unit_price - i.discount_amount), 2) FROM order_items i JOIN orders o ON o.order_id = i.order_id WHERE o.status = 'pending'"
   }
 ]

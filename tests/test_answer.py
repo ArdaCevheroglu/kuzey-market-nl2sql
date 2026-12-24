@@ -113,6 +113,7 @@ def test_technical_names_and_raw_dates_are_removed_from_the_text():
         "Yalnızca shipped durumu (quantity toplamı) sayıldı.",
     ]
     assert readable_assumptions(["İlk ayın artışı NULL döner."]) == ["İlk ayın artışı boş döner."]
+    assert readable_assumptions(["Farklı ürün sayısı COUNT ile ölçüldü.", "Limit Kırtasiye dahildir."]) == ["Limit Kırtasiye dahildir."]
     assert readable_assumptions(assumptions) == [
         "Bugün 31 Aralık 2025 kabul edildi; geçen ay Kasım 2025 oldu.",
         "Silinmiş hesaplar sayılmadı.",

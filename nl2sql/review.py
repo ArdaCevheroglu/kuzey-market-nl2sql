@@ -110,6 +110,8 @@ def find_problems(question: str, sql: str, known_values: list[str]) -> list[str]
             "v_category_tree her ürünü bütün üst kategorileriyle eşler, süzmeden bağlanınca satırlar çoğalır. "
             "Kategoriyi category_id IN (SELECT category_id FROM v_category_tree WHERE ancestor = '...') ile seç."
         )
+    if _counts_groups(asked, written):
+        problems.append("İç sorgu birden çok sütuna göre grupladığı için COUNT(*) aynı kaydı birden çok kez sayar. COUNT(DISTINCT ...) ile say.")
     if _uses_main_category_unasked(asked, written):
         problems.append("Soru ana kategori demiyor. Kırılımda main_category yerine category kullan ve bunu varsayım olarak yaz.")
     if _merges_namesakes(written):
@@ -132,6 +134,16 @@ def _uses_main_category_unasked(asked: str, written: str) -> bool:
 def _multiplies_rows_by_category(written: str) -> bool:
     outside_case = re.sub(r"\bcase when\b.*?\bend\b", "", written)  # CASE satır elemez
     return bool(re.search(r"\bjoin v_category_tree\b", written)) and not re.search(r"\b(?:ancestor|is_main)\b", outside_case)
+
+
+def _counts_groups(asked: str, written: str) -> bool:
+    """'Aynı gün iki sipariş veren kaç müşteri var?': GROUP BY customer_id, order_date üstündeki COUNT(*) müşteri değil müşteri-gün sayar."""
+    if "count(distinct" in written or not re.search(r"\bcount\(\*\)[^()]* from (?!v_)", written):
+        return False
+    return any(
+        re.search(rf"\bkac (?:farkli )?{noun}", asked) and re.search(rf"\bgroup by (?=[^()]*\b{key}\b)[^()]*,", written)
+        for noun, key in (("musteri", "customer_id"), ("urun", "product_id"), ("siparis", "order_id"))
+    )
 
 
 def _merges_namesakes(written: str) -> bool:

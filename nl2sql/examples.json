@@ -165,8 +165,8 @@
     "question": "En az sipariş veren 5 müşterimiz kim?",
     "analysis": "Hiç sipariş vermeyenler de sayılır, o yüzden v_customers'tan LEFT JOIN. Müşteri listesi: is_deleted = 0.",
     "action": "query",
-    "sql": "SELECT c.full_name AS musteri, c.city AS sehir, COUNT(o.order_id) AS siparis_sayisi FROM v_customers c LEFT JOIN v_orders o ON o.customer_id = c.customer_id WHERE c.is_deleted = 0 GROUP BY c.customer_id ORDER BY siparis_sayisi LIMIT 5",
-    "columns": [{"name": "musteri", "label": "müşteri", "format": "text"}, {"name": "sehir", "label": "şehir", "format": "text"}, {"name": "siparis_sayisi", "label": "sipariş sayısı", "format": "count"}],
+    "sql": "SELECT c.full_name AS musteri, COUNT(o.order_id) AS siparis_sayisi FROM v_customers c LEFT JOIN v_orders o ON o.customer_id = c.customer_id WHERE c.is_deleted = 0 GROUP BY c.customer_id ORDER BY siparis_sayisi LIMIT 5",
+    "columns": [{"name": "musteri", "label": "müşteri", "format": "text"}, {"name": "siparis_sayisi", "label": "sipariş sayısı", "format": "count"}],
     "answer": "En az sipariş veren 5 müşteri:",
     "assumptions": ["Hiç sipariş vermemiş müşteriler 0 siparişle listeye dahildir."]
   },

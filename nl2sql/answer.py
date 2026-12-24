@@ -20,9 +20,10 @@ ISO_DATE = re.compile(r"\b(\d{4})-(0[1-9]|1[0-2])(?:-(\d{2}))?\b")
 MONTHS = "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık".split()
 STATUS_NAMES = {"pending": "beklemede", "shipped": "kargoda", "delivered": "teslim edildi", "cancelled": "iptal edildi"}
 
-# Kullanıcıya gösterilmeyecek adlar: görünümler, sütunlar ve modelin alt_cizgili takma adları.
+# Kullanıcıya gösterilmeyecek sözcükler: görünüm ve sütun adları, modelin alt_cizgili takma adları, SQL komutları.
 _NAMES = "|".join({view.name for view in VIEWS} | {column for view in VIEWS for column in view.columns})
-TECHNICAL = re.compile(rf"\b(?:{_NAMES}|[a-z]+(?:_[a-z]+)+)\b")
+_KEYWORDS = "SELECT|COUNT|SUM|AVG|DISTINCT|JOIN|WHERE|GROUP BY|ORDER BY|LIMIT"
+TECHNICAL = re.compile(rf"\b(?:{_NAMES}|[a-z]+(?:_[a-z]+)+|{_KEYWORDS})\b")
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 
