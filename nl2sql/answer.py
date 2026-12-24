@@ -36,7 +36,7 @@ def compose(template: str, columns: dict[str, Column], assumptions: list[str], r
     """Cevabın tamamını kurar: cümle ya da liste, ardından varsa notlar ve varsayımlar."""
     template = _plain(template)
     specs = [columns.get(name) or _guess(name, result.rows, i) for i, name in enumerate(result.columns)]
-    rows = [[show(value, spec.format) for value, spec in zip(row, specs)] for row in result.rows]
+    rows = [[_cell(value, spec) for value, spec in zip(row, specs)] for row in result.rows]
 
     if not rows or (len(rows) == 1 and all(value is None for value in result.rows[0])):
         text = "Bu koşullara uyan kayıt bulunamadı."
@@ -55,6 +55,10 @@ def compose(template: str, columns: dict[str, Column], assumptions: list[str], r
     elif assumptions:
         notes.append("Varsayımlar:\n" + "\n".join(f"- {assumption}" for assumption in assumptions))
     return "\n".join([text, *notes])
+
+
+def _cell(value, spec: Column) -> str:
+    return f"{spec.label} bilinmiyor" if value is None and spec.format == "text" else show(value, spec.format)
 
 
 def show(value, fmt: str) -> str:

@@ -64,6 +64,12 @@ def test_time_series_is_listed_with_peak_and_low():
     assert text.endswith("En yüksek: Şubat 2025 (40,00 TL), en düşük: Mart 2025 (5,00 TL).")
 
 
+def test_an_unknown_name_says_what_is_unknown():
+    columns = {"ad": Column("müşteri", "text"), "sehir": Column("şehir", "text"), "ciro": Column("ciro", "money")}
+    text = compose("{ad} ({sehir}) {ciro} harcadı.", columns, [], result(["ad", "sehir", "ciro"], [["Ece Koç", None, 10]]))
+    assert text == "Ece Koç (şehir bilinmiyor) 10,00 TL harcadı."
+
+
 def test_long_lists_are_shortened_but_the_total_is_given():
     text = compose("Ürünler:", {}, [], result(["urun"], [[f"Ürün {i}"] for i in range(35)]))
     assert text.count("\n- ") == 20 and "15 satır daha (toplam 35)" in text
