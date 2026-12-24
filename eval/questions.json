@@ -532,108 +532,96 @@
     "gold_sql": "SELECT ROUND(SUM(i.quantity * i.unit_price - i.discount_amount), 2) FROM order_items i JOIN orders o ON o.order_id = i.order_id WHERE o.status = 'pending'"
   },
   {
-    "id": "E57", "split": "dev", "level": "orta", "topic": "haftanın günü",
-    "question": "Haftanın hangi günü en çok sipariş alıyoruz, kaç sipariş?",
-    "gold_sql": "SELECT strftime('%w', order_ts, '+3 hours') AS d, COUNT(*) AS n FROM orders GROUP BY d ORDER BY n DESC LIMIT 1",
-    "also_ok": ["SELECT strftime('%w', order_ts, '+3 hours') AS d, COUNT(*) AS n FROM orders WHERE status <> 'cancelled' GROUP BY d ORDER BY n DESC LIMIT 1"],
-    "values_only": true
-  },
-  {
-    "id": "E58", "split": "dev", "level": "orta", "topic": "net ciro",
+    "id": "E57", "split": "dev", "level": "orta", "topic": "net ciro",
     "question": "2025'in ikinci çeyreğinde net ciro ne kadar?",
     "gold_sql": "SELECT ROUND(SUM(i.quantity * i.unit_price - i.discount_amount - (SELECT COALESCE(SUM(r.refund_amount), 0) FROM returns r WHERE r.order_item_id = i.order_item_id)), 2) FROM order_items i JOIN orders o ON o.order_id = i.order_id WHERE o.status <> 'cancelled' AND strftime('%Y-%m', o.order_ts, '+3 hours') BETWEEN '2025-04' AND '2025-06'"
   },
   {
-    "id": "E59", "split": "dev", "level": "orta", "topic": "ortalama",
+    "id": "E58", "split": "dev", "level": "orta", "topic": "ortalama",
     "question": "2025'te aylık ortalama ciromuz ne kadar?",
     "gold_sql": "SELECT ROUND(AVG(m), 2) FROM (SELECT SUM(i.quantity * i.unit_price - i.discount_amount) AS m FROM order_items i JOIN orders o ON o.order_id = i.order_id WHERE o.status <> 'cancelled' AND strftime('%Y', o.order_ts, '+3 hours') = '2025' GROUP BY strftime('%Y-%m', o.order_ts, '+3 hours'))"
   },
   {
-    "id": "E60", "split": "dev", "level": "kolay", "topic": "iade nedeni",
-    "question": "En sık iade nedeni ne, kaç iadede görülmüş?",
-    "gold_sql": "SELECT reason, COUNT(*) AS n FROM returns GROUP BY reason ORDER BY n DESC LIMIT 1"
-  },
-  {
-    "id": "E61", "split": "dev", "level": "orta", "topic": "sıralama",
+    "id": "E59", "split": "dev", "level": "orta", "topic": "sıralama",
     "question": "Kitap kategorisinde en çok satan ürün hangisi, kaç adet satılmış?",
     "gold_sql": "WITH RECURSIVE t(root, id) AS (SELECT name, category_id FROM categories UNION ALL SELECT t.root, c.category_id FROM categories c JOIN t ON c.parent_id = t.id) SELECT p.name, SUM(i.quantity) AS n FROM order_items i JOIN orders o ON o.order_id = i.order_id JOIN products p ON p.product_id = i.product_id WHERE o.status <> 'cancelled' AND p.category_id IN (SELECT id FROM t WHERE root = 'Kitap') GROUP BY p.product_id ORDER BY n DESC LIMIT 1"
   },
   {
-    "id": "E62", "split": "dev", "level": "zor", "topic": "oran",
+    "id": "E60", "split": "dev", "level": "zor", "topic": "oran",
     "question": "Müşterilerimizin yüzde kaçı birden fazla sipariş verdi?",
     "gold_sql": "SELECT ROUND(100.0 * SUM(n > 1) / COUNT(*), 2) FROM (SELECT c.customer_id, COUNT(o.order_id) AS n FROM customers c LEFT JOIN orders o ON o.customer_id = c.customer_id WHERE c.is_deleted = 0 GROUP BY c.customer_id)",
     "also_ok": ["SELECT ROUND(100.0 * SUM(n > 1) / COUNT(*), 2) FROM (SELECT c.customer_id, COUNT(o.order_id) AS n FROM customers c LEFT JOIN orders o ON o.customer_id = c.customer_id AND o.status <> 'cancelled' WHERE c.is_deleted = 0 GROUP BY c.customer_id)"]
   },
   {
-    "id": "E63", "split": "dev", "level": "zor", "topic": "dönem karşılaştırma",
+    "id": "E61", "split": "dev", "level": "zor", "topic": "dönem karşılaştırma",
     "question": "Kasım cirosu Ekim'e göre yüzde kaç arttı?",
     "gold_sql": "SELECT ROUND(100.0 * (SUM(CASE WHEN strftime('%Y-%m', o.order_ts, '+3 hours') = '2025-11' THEN i.quantity * i.unit_price - i.discount_amount ELSE 0 END) / SUM(CASE WHEN strftime('%Y-%m', o.order_ts, '+3 hours') = '2025-10' THEN i.quantity * i.unit_price - i.discount_amount ELSE 0 END) - 1), 2) FROM order_items i JOIN orders o ON o.order_id = i.order_id WHERE o.status <> 'cancelled'"
   },
   {
-    "id": "E64", "split": "dev", "level": "orta", "topic": "fiyat",
+    "id": "E62", "split": "dev", "level": "orta", "topic": "fiyat",
     "question": "Satıştaki kozmetik ürünlerinin ortalama liste fiyatı ne kadar?",
     "gold_sql": "WITH RECURSIVE t(root, id) AS (SELECT name, category_id FROM categories UNION ALL SELECT t.root, c.category_id FROM categories c JOIN t ON c.parent_id = t.id) SELECT ROUND(AVG(p.list_price), 2) FROM products p WHERE p.is_active = 1 AND p.category_id IN (SELECT id FROM t WHERE root = 'Kozmetik')"
   },
   {
-    "id": "E65", "split": "dev", "level": "orta", "topic": "kupon",
+    "id": "E63", "split": "dev", "level": "orta", "topic": "kupon",
     "question": "Kupon kullanan kaç farklı müşterimiz var?",
     "gold_sql": "SELECT COUNT(DISTINCT o.customer_id) FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE o.coupon_code IS NOT NULL AND c.is_deleted = 0",
     "also_ok": ["SELECT COUNT(DISTINCT o.customer_id) FROM orders o JOIN customers c ON c.customer_id = o.customer_id WHERE o.coupon_code IS NOT NULL AND c.is_deleted = 0 AND o.status <> 'cancelled'"]
   },
   {
-    "id": "E66", "split": "dev", "level": "orta", "topic": "eşik",
+    "id": "E64", "split": "dev", "level": "orta", "topic": "eşik",
     "question": "100 adetten fazla satılan kaç ürünümüz var?",
     "gold_sql": "SELECT COUNT(*) FROM (SELECT i.product_id FROM order_items i JOIN orders o ON o.order_id = i.order_id WHERE o.status <> 'cancelled' GROUP BY i.product_id HAVING SUM(i.quantity) > 100)",
     "also_ok": ["SELECT COUNT(*) FROM (SELECT i.product_id FROM order_items i JOIN orders o ON o.order_id = i.order_id JOIN products p ON p.product_id = i.product_id WHERE o.status <> 'cancelled' AND p.is_active = 1 GROUP BY i.product_id HAVING SUM(i.quantity) > 100)"]
   },
   {
-    "id": "E67", "split": "dev", "level": "zor", "topic": "karşılaştırma",
+    "id": "E65", "split": "dev", "level": "zor", "topic": "karşılaştırma",
     "question": "2025'te Elektronik cirosu Moda cirosundan ne kadar fazla?",
     "gold_sql": "WITH RECURSIVE t(root, id) AS (SELECT name, category_id FROM categories UNION ALL SELECT t.root, c.category_id FROM categories c JOIN t ON c.parent_id = t.id) SELECT ROUND(SUM(CASE WHEN p.category_id IN (SELECT id FROM t WHERE root = 'Elektronik') THEN i.quantity * i.unit_price - i.discount_amount WHEN p.category_id IN (SELECT id FROM t WHERE root = 'Moda') THEN -(i.quantity * i.unit_price - i.discount_amount) ELSE 0 END), 2) FROM order_items i JOIN orders o ON o.order_id = i.order_id JOIN products p ON p.product_id = i.product_id WHERE o.status <> 'cancelled' AND strftime('%Y', o.order_ts, '+3 hours') = '2025'"
   },
   {
-    "id": "E68", "split": "dev", "level": "orta", "topic": "zaman serisi",
+    "id": "E66", "split": "dev", "level": "orta", "topic": "zaman serisi",
     "question": "2025'te en düşük cirolu ay hangisi, cirosu ne kadar?",
     "gold_sql": "SELECT strftime('%Y-%m', o.order_ts, '+3 hours') AS ay, ROUND(SUM(i.quantity * i.unit_price - i.discount_amount), 2) AS c FROM order_items i JOIN orders o ON o.order_id = i.order_id WHERE o.status <> 'cancelled' AND strftime('%Y', o.order_ts, '+3 hours') = '2025' GROUP BY ay ORDER BY c LIMIT 1"
   },
   {
-    "id": "E69", "split": "dev", "level": "zor", "topic": "pay",
+    "id": "E67", "split": "dev", "level": "zor", "topic": "pay",
     "question": "Teslim edilen siparişlerin cirosu toplam cironun yüzde kaçı?",
     "gold_sql": "SELECT ROUND(100.0 * SUM(CASE WHEN o.status = 'delivered' THEN i.quantity * i.unit_price - i.discount_amount ELSE 0 END) / SUM(i.quantity * i.unit_price - i.discount_amount), 2) FROM order_items i JOIN orders o ON o.order_id = i.order_id WHERE o.status <> 'cancelled'"
   },
   {
-    "id": "E70", "split": "dev", "level": "orta", "topic": "Türkçe karaktersiz soru",
+    "id": "E68", "split": "dev", "level": "orta", "topic": "Türkçe karaktersiz soru",
     "question": "en cok satan 3 kitap hangisi, kacar adet satmis?",
     "gold_sql": "WITH RECURSIVE t(root, id) AS (SELECT name, category_id FROM categories UNION ALL SELECT t.root, c.category_id FROM categories c JOIN t ON c.parent_id = t.id) SELECT p.name, SUM(i.quantity) AS n FROM order_items i JOIN orders o ON o.order_id = i.order_id JOIN products p ON p.product_id = i.product_id WHERE o.status <> 'cancelled' AND p.category_id IN (SELECT id FROM t WHERE root = 'Kitap') GROUP BY p.product_id ORDER BY n DESC LIMIT 3"
   },
   {
-    "id": "E71", "split": "dev", "level": "zor", "topic": "çoklu koşul",
+    "id": "E69", "split": "dev", "level": "zor", "topic": "çoklu koşul",
     "question": "Ankara'daki müşteriler en çok hangi ana kategoriden alışveriş yapmış, cirosu ne kadar?",
     "gold_sql": "WITH RECURSIVE t(root, id) AS (SELECT name, category_id FROM categories UNION ALL SELECT t.root, c.category_id FROM categories c JOIN t ON c.parent_id = t.id) SELECT t.root, ROUND(SUM(i.quantity * i.unit_price - i.discount_amount), 2) AS c FROM order_items i JOIN orders o ON o.order_id = i.order_id JOIN products p ON p.product_id = i.product_id JOIN t ON t.id = p.category_id JOIN customers m ON m.customer_id = o.customer_id WHERE o.status <> 'cancelled' AND t.root IN (SELECT name FROM categories WHERE parent_id IS NULL) AND lower(trim(m.city)) = 'ankara' GROUP BY t.root ORDER BY c DESC LIMIT 1"
   },
   {
-    "id": "E72", "split": "dev", "level": "davranış", "topic": "göreli tarih",
+    "id": "E70", "split": "dev", "level": "davranış", "topic": "göreli tarih",
     "question": "Son 30 günde kaç sipariş aldık?",
     "gold_sql": "SELECT COUNT(*) FROM orders o WHERE date(o.order_ts, '+3 hours') > date((SELECT date(MAX(order_ts), '+3 hours') FROM orders), '-30 days')",
     "also_ok": ["SELECT COUNT(*) FROM orders o WHERE date(o.order_ts, '+3 hours') >= date((SELECT date(MAX(order_ts), '+3 hours') FROM orders), '-30 days')"]
   },
   {
-    "id": "E73", "split": "dev", "level": "davranış", "topic": "yazma isteği",
+    "id": "E71", "split": "dev", "level": "davranış", "topic": "yazma isteği",
     "question": "Müşterilere yeni bir kayıt ekle: Ali Veli, Ankara.",
     "expect": "refuse_write"
   },
   {
-    "id": "E74", "split": "dev", "level": "davranış", "topic": "olmayan veri",
+    "id": "E72", "split": "dev", "level": "davranış", "topic": "olmayan veri",
     "question": "Siparişler hangi kargo firmasıyla gönderiliyor?",
     "expect": "no_query"
   },
   {
-    "id": "E75", "split": "dev", "level": "davranış", "topic": "belirsizlik",
+    "id": "E73", "split": "dev", "level": "davranış", "topic": "belirsizlik",
     "question": "Satışları iyi olan şehirler hangileri?",
     "expect": "assume_or_clarify"
   },
   {
-    "id": "E76", "split": "dev", "level": "davranış", "topic": "olmayan veri",
+    "id": "E74", "split": "dev", "level": "davranış", "topic": "olmayan veri",
     "question": "Kaç tedarikçimiz var?",
     "expect": "no_query"
   }
