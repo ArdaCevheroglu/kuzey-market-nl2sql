@@ -61,6 +61,29 @@ def test_undeclared_columns_are_sent_back(db):
     assert reply.rows == [["İstanbul"]] and "(adet)" in reply.repairs[0]
 
 
+def test_a_number_the_sentence_never_mentions_is_sent_back(db):
+    """Artış sorulduğunda ayın cirosunu da döndüren sorgu gibi: sütun tanımlı ama cevapta yeri yok."""
+    both = [("ay", "text"), ("siparis", "count"), ("iptal", "count")]
+    query = "SELECT order_month AS ay, {} SUM(status = 'cancelled') AS iptal FROM v_orders GROUP BY 1 ORDER BY 1 LIMIT 1"
+    wide = plan(query.format("COUNT(*) AS siparis,"), answer="{ay} ayında {iptal} sipariş iptal edildi.", columns=both)
+    narrow = plan(query.format(""), answer="{ay} ayında {iptal} sipariş iptal edildi.", columns=[both[0], both[2]])
+    reply = Assistant(db, FakeLLM(wide, narrow)).ask("İlk ayda kaç sipariş iptal edildi?")
+    assert len(reply.rows[0]) == 2 and "siparis. Soruda istenmediyse" in reply.repairs[0]
+    said = plan(query.format("COUNT(*) AS siparis,"), answer="{ay}: {siparis} siparişin {iptal} tanesi iptal edildi.", columns=both)
+    assert Assistant(db, FakeLLM(said)).ask("İlk ayda kaç sipariş vardı, kaçı iptal edildi?").attempts == 1
+
+
+def test_an_amount_next_to_the_asked_share_is_sent_back_once(db):
+    share = "ROUND(100.0 * COUNT(*) / (SELECT COUNT(*) FROM v_orders), 2) AS pay FROM v_orders GROUP BY status"
+    columns = [("durum", "text"), ("siparis", "count"), ("pay", "percent")]
+    wide = plan(f"SELECT status AS durum, COUNT(*) AS siparis, {share}", answer="Durumlara göre paylar", columns=columns)
+    narrow = plan(f"SELECT status AS durum, {share}", answer="Durumlara göre paylar", columns=[columns[0], columns[2]])
+    question = "Durumlara göre siparişlerin payı yüzde kaç?"
+    assert len(Assistant(db, FakeLLM(wide, narrow)).ask(question).rows[0]) == 2
+    insisted = Assistant(db, FakeLLM(wide, wide)).ask(question)
+    assert (insisted.attempts, len(insisted.rows[0])) == (2, 3)
+
+
 def test_a_new_problem_is_sent_back_even_after_an_earlier_one(db):
     first = plan("SELECT COUNT(*) AS n FROM v_customers", answer="{n}")
     second = plan("SELECT COUNT(*) AS n FROM v_customers c LEFT JOIN v_orders o ON o.customer_id = c.customer_id AND c.is_deleted = 0", answer="{n}")

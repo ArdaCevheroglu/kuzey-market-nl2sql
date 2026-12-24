@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from nl2sql.prompt import ExampleStore
-from nl2sql.review import find_problems
+from nl2sql.review import find_problems, unasked_amounts
 
 VALUES = ["Moda", "Kitap", "Ev & Yaşam", "İzmir", "İstanbul", "Muş", "Kars", "Aydın", "KASIM20"]
 
@@ -82,6 +82,24 @@ def test_limit_on_a_total_has_no_effect(sql, useless):
     assert ("LIMIT etkisizdir" in problems("İlk 5 ürünün payı?", sql)) is useless
 
 
+@pytest.mark.parametrize(
+    "condition",
+    ["order_month BETWEEN '2025-01' AND '2025-12'", "order_date BETWEEN '2025-01-01' AND '2025-12-31'", "order_month LIKE '2025-%'",
+     "substr(order_date, 1, 4) = '2025'", "strftime('%Y', order_date)='2025'", "order_month GLOB '2025*'"],
+)  # fmt: skip
+def test_a_year_nobody_asked_for_is_questioned(condition):
+    sql = f"SELECT AVG(shipping_fee) FROM v_orders WHERE {condition}"
+    assert "yalnızca 2025 yılını alıyor" in problems("Ortalama kargo ücreti ne kadar?", sql)
+    for period in ("2025'te", "Bu yıl", "Aylara göre", "Hangi ayda", "Mart ayında", "28 Kasım'da", "Son 12 ayda", "Her çeyrekte"):
+        assert not problems(f"{period} ortalama kargo ücreti ne kadar?", sql)
+    assert problems("Aydın'da ayrı ayrı müşterilerin bugüne kadarki kargo ücreti?", sql.replace("WHERE", "WHERE city = 'Aydın' AND"))
+
+
+def test_a_month_without_a_year_may_be_filtered_by_year():
+    for condition in ("order_month = '2025-03'", "order_month BETWEEN '2025-01' AND '2025-06'", "order_date >= '2025-12-01'"):
+        assert not problems("Mart ayında kaç sipariş var?", f"SELECT COUNT(*) FROM v_orders WHERE {condition}")
+
+
 def test_filters_in_a_left_join_condition_do_not_filter():
     sql = "SELECT p.product_name FROM v_products p LEFT JOIN v_sales s ON s.product_id = p.product_id {} GROUP BY p.product_id"
     assert "WHERE'e taşı" in problems("En az satan ürün?", sql.format("AND p.is_active = 1"))
@@ -108,6 +126,23 @@ def test_customers_sharing_a_name_must_not_be_merged():
     assert not problems("Selin Öztürk adında biri var mı?", "SELECT COUNT(*) FROM v_customers WHERE full_name = 'Selin Öztürk'")
 
 
+@pytest.mark.parametrize(
+    ("question", "unasked"),
+    [
+        ("Toplam cirodaki payı en yüksek 3 şehir hangileri, payları yüzde kaç?", ["ciro"]),
+        ("Cironun yüzde kaçı hangi şehirden geliyor?", ["ciro"]),
+        ("Şehirlerin cirosu ve toplam içindeki payı nedir?", []),
+        ("Hangi şehre kaç TL sattık, toplamın yüzde kaçı?", []),
+        ("Şehirlere göre satış ne kadar, payı nedir?", []),
+    ],
+)
+def test_an_amount_next_to_a_share_is_questioned_unless_asked(question, unasked):
+    assert unasked_amounts(question, {"sehir": "text", "ciro": "money", "pay": "percent"}) == unasked
+    assert unasked_amounts(question, {"sehir": "text", "ciro": "money"}) == []
+
+
 def test_the_prompt_examples_pass_the_review(db):
     for example in ExampleStore().queries:
         assert not find_problems(example["question"], example["sql"], db.profile.filter_values), example["question"]
+        formats = {column["name"]: column["format"] for column in example["columns"]}
+        assert not unasked_amounts(example["question"], formats), example["question"]

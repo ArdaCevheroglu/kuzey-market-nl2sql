@@ -152,6 +152,14 @@ def _fill(template: str, names: list[str], cells: list[str]) -> str | None:
     return re.sub(r"(%\d[\d.,]*)%\s*'?(\w*)", lambda m: f"{m[1]}'{m[2]}" if m[2] else m[1], text)  # "%7,47%si"
 
 
+def unsaid_numbers(template: str, result: Result) -> list[str]:
+    """Tek satırlık sonuçta cevap cümlesinin hiç anmadığı sayı sütunları. Çoğu, sorulmayan bir ara hesaptır."""
+    said = PLACEHOLDER.findall(template)
+    if not said or len(result.rows) != 1:
+        return []
+    return [name for name, value in zip(result.columns, result.rows[0]) if isinstance(value, (int, float)) and name not in said]
+
+
 def _intro(template: str) -> str:
     """Listenin üstündeki cümle. İçinde yer tutucu kaldıysa kullanılmaz."""
     text = template.strip().rstrip(".:")

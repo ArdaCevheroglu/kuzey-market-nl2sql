@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 
+from .answer import MONTHS
 from .semantic import fold
 
 # Şehir ya da kategori adından sonra gelebilecek ekler: izmirli, istanbuldaki, kitapların.
@@ -36,6 +37,16 @@ _REQUIRED = (
         "Hiç kaydı olmayanlar da sonuca girer. FROM'a ürünleri ya da müşterileri yaz, NOT EXISTS ya da "
         "LEFT JOIN ile COALESCE(SUM(...), 0) kullan.",
     ),
+)
+
+# Yüzdenin yanında miktarı da isteyen sorular: "cirosu ve payı", "kaç sipariş, yüzde kaçı". "Yüzde kaç" ve "cirodaki payı" miktar istemez.
+_ASKS_AMOUNT = re.compile(r"(?<!\byuzde )\bkac\b|\bne kadar\b|\btutar|\bade[td]|\bsayi|\bciro(?:su|lari|muz)|\btl\b")
+
+# Bir yılın tamamını seçen koşul: BETWEEN '2025-01' AND '2025-12', LIKE '2025%', = '2025'. "Çeyreklere göre" gibi zaman
+# ifadesi olan soruda gerekebilir, "ortalama kargo ücreti" gibi hiç zaman geçmeyen soruda veriyi sessizce daraltır.
+_WHOLE_YEAR = re.compile(r"'(20\d\d)-01(?:-01)?' and '\1-12(?:-31)?'|(?:=|like|glob) ?'(20\d\d)(?:-?[%*])?'")
+_TIME_WORD = re.compile(
+    rf"\b(?:20\d\d|yil|sene|mevsim|ceyre|hafta|gun|saat|donem|son \d|{fold('|'.join(MONTHS))}|ay(?:da|in\w*|i|a|lar\w*|lik\w*)?\b)"
 )
 
 _NAME_FILTER = re.compile(r"\b(?:customer|full)_name\)* ?(?:=|like\b|glob\b|in\b)")
@@ -63,6 +74,8 @@ def find_problems(question: str, sql: str, known_values: list[str]) -> list[str]
     problems += [
         advice for pattern, required, advice in _REQUIRED if re.search(pattern, asked) and not re.search(required, written)
     ]
+    if (year := _WHOLE_YEAR.search(written)) and not _TIME_WORD.search(asked):
+        problems.append(f"Soruda dönem geçmiyor ama sorgu yalnızca {year[1] or year[2]} yılını alıyor. Yıl koşulunu kaldır, bütün veriyi kullan.")
     if _LIMIT_ON_TOTAL.search(written):
         problems.append("Toplama yapan SELECT'te LIMIT etkisizdir. Önce alt sorguda sırala ve LIMIT uygula, sonra dışarıda topla.")
     if _FILTER_IN_LEFT_JOIN.search(written):
@@ -72,6 +85,13 @@ def find_problems(question: str, sql: str, known_values: list[str]) -> list[str]
     if _merges_namesakes(written):
         problems.append("Aynı adı taşıyan farklı müşteriler var. customer_id ile grupla, SELECT'te kimlik yerine ad ve şehri göster.")
     return problems
+
+
+def unasked_amounts(question: str, formats: dict[str, str]) -> list[str]:
+    """Yalnızca pay ya da oran sorulmuşken yüzdenin yanında dönen tutar ve adet sütunları. formats: sütun adı -> biçim."""
+    if "percent" not in formats.values() or _ASKS_AMOUNT.search(fold(question)):
+        return []
+    return [name for name, fmt in formats.items() if fmt in ("money", "count")]
 
 
 def _uses_main_category_unasked(asked: str, written: str) -> bool:

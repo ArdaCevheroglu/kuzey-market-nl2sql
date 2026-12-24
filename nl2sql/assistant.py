@@ -8,10 +8,10 @@ import re
 import time
 from dataclasses import dataclass, field
 
-from .answer import Column, compose, disclose_cancelled, readable_assumptions
+from .answer import Column, compose, disclose_cancelled, readable_assumptions, unsaid_numbers
 from .database import Database, ForbiddenQuery, QueryError, Result, mask_emails
 from .prompt import ACTIONS, FORMATS, ExampleStore, build_system_prompt, build_user_message
-from .review import find_problems
+from .review import find_problems, unasked_amounts
 
 MAX_ATTEMPTS = 3  # ilk deneme ve en fazla iki düzeltme
 MAX_TIES = 10
@@ -144,6 +144,16 @@ class Assistant:
         if len(result.columns) > len(plan.columns) > 0:
             extra = ", ".join(name for name in result.columns if name not in plan.columns)
             problems.append(f"Sorgu, columns alanında olmayan sütun da döndürüyor ({extra}). Yalnızca istenenleri döndür.")
+        elif unsaid := unsaid_numbers(plan.answer, result):
+            problems.append(
+                f"Cevap cümlesi şu sütunu kullanmıyor: {', '.join(unsaid)}. Soruda istenmediyse sorgudan ve columns "
+                "alanından çıkar, istendiyse cümleye ekle."
+            )
+        elif amounts := unasked_amounts(question, {name: column.format for name, column in plan.columns.items()}):
+            problems.append(
+                f"Soru yalnızca yüzdeyi istiyorsa {', '.join(amounts)} sütununu sorgudan ve columns alanından çıkar. "
+                "Miktar da istendiyse aynı yanıtı ver."
+            )
         return problems
 
     def _write_answer(self, plan: Plan, result: Result, reply: Reply) -> None:
