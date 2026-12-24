@@ -69,13 +69,13 @@ _UNASKED = (
         "Soru net ciro ya da iade sormuyor. Ciro denince iadeler düşülmez, refund_amount'u hesaptan çıkar.",
     ),
     (
-        r"\bis_deleted ?= ?0\b",
-        r"\bmusteri|\bkisi|\bkim|\buye|\bhesab|\balici",
+        r"^(?=.*\bis_deleted ?= ?0\b).*\b(?:v_sales|order_items|(?:v_)?(?:orders|returns))\b",
+        r"\bmusteri|\bkisi|\bkim|\buye|\bhesab|\balici|\bkullanici",
         "Hesabını silen müşterilerin siparişleri ve cirosu hesapta kalır. is_deleted koşulunu kaldır.",
     ),
     (
         r"^(?=.*\bis_active ?= ?1\b).*\b(?:v_sales|order_items|(?:v_)?returns)\b",
-        r"\bsatista|\baktif|\bartik|\bhala|\bguncel|\bsu an|\bhic\b|\ben az\b",  # son ikisi satışı değil ürün listesini sorar
+        r"\bsatista|\baktif|\bpasif|\bartik|\bhal[ae]|\bguncel|\bmevcut|\bdevam ed|\bsu an|\bhic\b|\ben az\b",  # son ikisi satışı değil ürün listesini sorar
         "Geçmiş satış ve iadelerde satıştan kalkmış ürünler de sayılır. is_active koşulunu kaldır.",
     ),
     (

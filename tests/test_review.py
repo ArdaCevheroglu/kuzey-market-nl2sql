@@ -141,6 +141,9 @@ def test_past_sales_are_not_limited_to_active_products_or_customers():
     not_deleted = "SELECT s.city, SUM(s.revenue) AS ciro FROM v_sales s JOIN v_customers c USING (customer_id) WHERE c.is_deleted = 0 GROUP BY 1"
     assert "is_deleted koşulunu kaldır" in problems("Şehirlere göre ciro?", not_deleted)
     assert not problems("Hesabını silmemiş müşterilerin şehirlere göre cirosu?", not_deleted)
+    assert not problems("Kaç kullanıcımız var?", "SELECT COUNT(*) FROM v_customers WHERE is_deleted = 0")
+    for wording in ("Halen sattığımız", "Mevcut", "Satışı devam eden", "Pasifler hariç"):
+        assert not problems(f"{wording} ürünlerden en çok satan 3 tanesi?", active)
 
 
 def test_averages_are_taken_over_the_unit_that_was_asked():
