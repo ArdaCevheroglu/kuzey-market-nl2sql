@@ -47,10 +47,12 @@ _REQUIRED = (
         r"\brefund_amount\b",
         "Net ciro, iade edilen tutar (refund_amount) düşülmüş cirodur.",
     ),
+    (
+        r"(?:^|[^n] )musteriler\w*in yuzde kaci",  # "sipariş veren müşterilerin yüzde kaçı" bütün müşterileri sormaz
+        r"\bfrom (?:v_)?customers\b",
+        "Yüzdenin paydası bütün müşterilerdir, hiç sipariş vermeyenler de girer. Paydayı sipariş kayıtlarından değil müşteri listesinden say.",
+    ),
 )
-
-# Yüzdenin yanında miktarı da isteyen sorular: "cirosu ve payı", "kaç sipariş, yüzde kaçı". "Yüzde kaç" ve "cirodaki payı" miktar istemez.
-_ASKS_AMOUNT = re.compile(r"(?<!\byuzde )\bkac\b|\bne kadar\b|\btutar|\bade[td]|\bsayi|\bciro(?:su|lari|muz)|\btl\b")
 
 # Bir yılın tamamını seçen koşul: BETWEEN '2025-01' AND '2025-12', LIKE '2025%', = '2025'. "Çeyreklere göre" gibi zaman
 # ifadesi olan soruda gerekebilir, "ortalama kargo ücreti" gibi hiç zaman geçmeyen soruda veriyi sessizce daraltır.
@@ -58,6 +60,33 @@ _WHOLE_YEAR = re.compile(r"'(20\d\d)-01(?:-01)?' and '\1-12(?:-31)?'|(?:=|like|g
 _TIME_WORD = re.compile(
     rf"\b(?:20\d\d|yil|sene|mevsim|ceyre|hafta|gun|saat|donem|son \d|{fold('|'.join(MONTHS))}|ay(?:da|in\w*|i|a|lar\w*|lik\w*)?\b)"
 )
+
+# Tersi: sorguda ilk kalıp geçiyorsa soruda ikincisi de geçmelidir. Geçmiyorsa sonucu kimsenin istemediği bir koşul değiştiriyordur.
+_UNASKED = (
+    (
+        r"\brefund_amount\b",
+        r"\bnet\b|\biade|\bgeri\b",
+        "Soru net ciro ya da iade sormuyor. Ciro denince iadeler düşülmez, refund_amount'u hesaptan çıkar.",
+    ),
+    (
+        r"\bis_deleted ?= ?0\b",
+        r"\bmusteri|\bkisi|\bkim|\buye|\bhesab|\balici",
+        "Hesabını silen müşterilerin siparişleri ve cirosu hesapta kalır. is_deleted koşulunu kaldır.",
+    ),
+    (
+        r"^(?=.*\bis_active ?= ?1\b).*\b(?:v_sales|order_items|(?:v_)?returns)\b",
+        r"\bsatista|\baktif|\bartik|\bhala|\bguncel|\bsu an|\bhic\b|\ben az\b",  # son ikisi satışı değil ürün listesini sorar
+        "Geçmiş satış ve iadelerde satıştan kalkmış ürünler de sayılır. is_active koşulunu kaldır.",
+    ),
+    (
+        _WHOLE_YEAR,
+        _TIME_WORD,
+        "Soruda dönem geçmiyor ama sorgu tek bir yılı alıyor. Yıl koşulunu kaldır, bütün veriyi kullan.",
+    ),
+)
+
+# Yüzdenin yanında miktarı da isteyen sorular: "cirosu ve payı", "kaç sipariş, yüzde kaçı". "Yüzde kaç" ve "cirodaki payı" miktar istemez.
+_ASKS_AMOUNT = re.compile(r"(?<!\byuzde )\bkac\b|\bne kadar\b|\btutar|\bade[td]|\bsayi|\bciro(?:su|lari|muz)|\btl\b")
 
 # customer_name = 'Selin Öztürk' bir kişiyi arar, customer_name IN (SELECT full_name ...) iki listeyi adla eşler.
 _NAME_FILTER = re.compile(r"\b(?:customer|full)_name\)* ?(?:=|like\b|glob\b|in ?\() ?(?:\w+\()?'")
@@ -81,6 +110,11 @@ _MISTAKES = (
     ),
     (_NAME_JOIN, "Müşterileri adla eşleştirme, aynı adı taşıyanlar karışır. customer_id ile eşleştir."),
     (
+        r"\bavg\((?:\w+\.)?(?:revenue|quantity)\)(?:(?!\bfrom\b).)* from (?:(?!\bselect\b|\().)*\bv_sales\b",
+        "v_sales'te her satır bir sipariş kalemidir, AVG kalem ortalamasını verir. Önce sorulan birime (ay, gün, sipariş, müşteri) göre topla, "
+        "sonra bu toplamların ortalamasını al.",
+    ),
+    (
         r"^(?=.*\bcity is not null\b).*\bover ?\( ?\)",
         "OVER () toplamına yalnızca WHERE'den kalan satırlar girer, şehri bilinmeyenler paydadan düşer. "
         "Paydayı (SELECT SUM(...) FROM ...) alt sorgusuyla hesapla.",
@@ -100,10 +134,7 @@ def find_problems(question: str, sql: str, known_values: list[str]) -> list[str]
     problems += [
         advice for pattern, required, advice in _REQUIRED if re.search(pattern, asked) and not re.search(required, written)
     ]
-    if re.search(r"\bciro", asked) and not re.search(r"\bnet\b|\biade", asked) and "refund_amount" in written:
-        problems.append("Soru net ciro demiyor. Ciro denince iadeler düşülmez, refund_amount'u hesaptan çıkar.")
-    if (year := _WHOLE_YEAR.search(written)) and not _TIME_WORD.search(asked):
-        problems.append(f"Soruda dönem geçmiyor ama sorgu yalnızca {year[1] or year[2]} yılını alıyor. Yıl koşulunu kaldır, bütün veriyi kullan.")
+    problems += [advice for pattern, reason, advice in _UNASKED if re.search(pattern, written) and not re.search(reason, asked)]
     problems += [advice for pattern, advice in _MISTAKES if re.search(pattern, written)]
     if _multiplies_rows_by_category(written):
         problems.append(
@@ -117,6 +148,14 @@ def find_problems(question: str, sql: str, known_values: list[str]) -> list[str]
     if _merges_namesakes(written):
         problems.append("Aynı adı taşıyan farklı müşteriler var. customer_id ile grupla, SELECT'te kimlik yerine ad ve şehri göster.")
     return problems
+
+
+def asks_for_one(question: str) -> bool:
+    """'En çok satan ürün hangisi?' tek kayıt ister. 'Hangileri', 'ilk 5', 'her ay' ve 'şehirlere göre' liste ister."""
+    asked = fold(question)
+    superlative = re.search(r"\ben (?:cok|az|yuksek|dusuk|buyuk|kucuk|fazla|pahali|ucuz|sik)\b", asked)
+    wants_list = re.search(r"\bher\b|\bgore\b|\bhangileri\b|\bkimler\b|\bhangi \w+l[ae]r\b|\b(?!20\d\d\b)\d+\b|\b(?:iki|uc|dort|bes|on)\b", asked)
+    return bool(superlative and re.search(r"\bhangi(?:si)?\b|\bkim\b", asked) and not wants_list)
 
 
 def unasked_amounts(question: str, formats: dict[str, str]) -> list[str]:

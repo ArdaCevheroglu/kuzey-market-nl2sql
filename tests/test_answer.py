@@ -64,6 +64,20 @@ def test_time_series_is_listed_with_peak_and_low():
     assert text.endswith("En yüksek: Şubat 2025 (40,00 TL), en düşük: Mart 2025 (5,00 TL).")
 
 
+@pytest.mark.parametrize(
+    ("template", "value", "expected"),
+    [
+        ("Ciro {x} oranında arttı.", -9.99, "Ciro %9,99 oranında azaldı."),
+        ("Ciro {x} oranında arttı.", 9.99, "Ciro %9,99 oranında arttı."),
+        ("Moda cirosu Kitap cirosundan {x} daha fazladır.", -5.0, "Moda cirosu Kitap cirosundan %5 daha azdır."),
+        ("Değişim {x} oldu.", -5.0, "Değişim -%5 oldu."),
+        ("Değişim {x} oldu. Adet de arttı.", -5.0, "Değişim -%5 oldu. Adet de arttı."),
+    ],
+)
+def test_a_negative_change_is_not_called_a_rise(template, value, expected):
+    assert compose(template, {"x": Column("değişim", "percent")}, [], result(["x"], [[value]])) == expected
+
+
 def test_an_unknown_name_says_what_is_unknown():
     columns = {"ad": Column("müşteri", "text"), "sehir": Column("şehir", "text"), "ciro": Column("ciro", "money")}
     text = compose("{ad} ({sehir}) {ciro} harcadı.", columns, [], result(["ad", "sehir", "ciro"], [["Ece Koç", None, 10]]))

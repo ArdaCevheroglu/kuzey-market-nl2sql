@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from .answer import Column, compose, disclose_cancelled, readable_assumptions, unsaid_numbers
 from .database import Database, ForbiddenQuery, QueryError, Result, mask_emails
 from .prompt import ACTIONS, FORMATS, ExampleStore, build_system_prompt, build_user_message
-from .review import find_problems, unasked_amounts
+from .review import asks_for_one, find_problems, unasked_amounts
 
 MAX_ATTEMPTS = 3  # ilk deneme ve en fazla iki düzeltme
 MAX_TIES = 10
@@ -141,6 +141,8 @@ class Assistant:
     def _review(self, question: str, plan: Plan, result: Result) -> list[str]:
         """Çalışan ama soruyu tam karşılamayan sorgunun eksikleri."""
         problems = find_problems(question, plan.sql, self._db.profile.filter_values)
+        if len(result.rows) > 1 and asks_for_one(question):
+            problems.append("Soru tek kayıt istiyorsa ölçüye göre sırala ve LIMIT 1 kullan, liste istendiyse aynı yanıtı ver.")
         if len(result.columns) > len(plan.columns) > 0:
             extra = ", ".join(name for name in result.columns if name not in plan.columns)
             problems.append(f"Sorgu, columns alanında olmayan sütun da döndürüyor ({extra}). Yalnızca istenenleri döndür.")

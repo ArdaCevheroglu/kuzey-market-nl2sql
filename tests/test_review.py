@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from nl2sql.prompt import ExampleStore
-from nl2sql.review import find_problems, unasked_amounts
+from nl2sql.review import asks_for_one, find_problems, unasked_amounts
 
 VALUES = ["Moda", "Kitap", "Ev & Yaşam", "İzmir", "İstanbul", "Muş", "Kars", "Aydın", "KASIM20"]
 
@@ -121,7 +121,7 @@ def test_limit_on_a_total_has_no_effect(sql, useless):
 )  # fmt: skip
 def test_a_year_nobody_asked_for_is_questioned(condition):
     sql = f"SELECT AVG(shipping_fee) FROM v_orders WHERE {condition}"
-    assert "yalnızca 2025 yılını alıyor" in problems("Ortalama kargo ücreti ne kadar?", sql)
+    assert "Yıl koşulunu kaldır" in problems("Ortalama kargo ücreti ne kadar?", sql)
     for period in ("2025'te", "Bu yıl", "Aylara göre", "Hangi ayda", "Mart ayında", "28 Kasım'da", "Son 12 ayda", "Her çeyrekte"):
         assert not problems(f"{period} ortalama kargo ücreti ne kadar?", sql)
     assert problems("Aydın'da ayrı ayrı müşterilerin bugüne kadarki kargo ücreti?", sql.replace("WHERE", "WHERE city = 'Aydın' AND"))
@@ -130,6 +130,51 @@ def test_a_year_nobody_asked_for_is_questioned(condition):
 def test_a_month_without_a_year_may_be_filtered_by_year():
     for condition in ("order_month = '2025-03'", "order_month BETWEEN '2025-01' AND '2025-06'", "order_date >= '2025-12-01'"):
         assert not problems("Mart ayında kaç sipariş var?", f"SELECT COUNT(*) FROM v_orders WHERE {condition}")
+
+
+def test_past_sales_are_not_limited_to_active_products_or_customers():
+    active = "SELECT p.product_name, SUM(s.quantity) AS n FROM v_sales s JOIN v_products p USING (product_id) WHERE p.is_active = 1 GROUP BY 1"
+    assert "satıştan kalkmış ürünler" in problems("En çok satan 3 ürün?", active)
+    assert not problems("Satıştaki ürünlerden en çok satan 3 tanesi?", active)
+    assert not problems("Kaç ürünümüz var?", "SELECT COUNT(*) FROM v_products WHERE is_active = 1")
+
+    not_deleted = "SELECT s.city, SUM(s.revenue) AS ciro FROM v_sales s JOIN v_customers c USING (customer_id) WHERE c.is_deleted = 0 GROUP BY 1"
+    assert "is_deleted koşulunu kaldır" in problems("Şehirlere göre ciro?", not_deleted)
+    assert not problems("Hesabını silmemiş müşterilerin şehirlere göre cirosu?", not_deleted)
+
+
+def test_averages_are_taken_over_the_unit_that_was_asked():
+    assert "kalem ortalamasını" in problems("Aylık ortalama ciro?", "SELECT order_month, AVG(revenue) AS x FROM v_sales GROUP BY order_month")
+    assert "kalem ortalamasını" in problems("Kitap siparişlerinde ortalama adet?", "SELECT AVG(s.quantity) FROM v_products p JOIN v_sales s USING (product_id)")
+    per_month = "SELECT AVG(revenue) FROM (SELECT SUM(revenue) AS revenue FROM v_sales GROUP BY order_month)"
+    assert not problems("Aylık ortalama ciro?", per_month)
+
+
+def test_a_share_of_all_customers_includes_those_who_never_ordered():
+    buyers = "SELECT 100.0 * SUM(n > 1) / COUNT(*) FROM (SELECT customer_id, COUNT(*) AS n FROM v_orders GROUP BY 1) JOIN v_customers c USING (customer_id) {}"
+    assert "bütün müşterilerdir" in problems("Müşterilerimizin yüzde kaçı iki kez alışveriş etti?", buyers.format("WHERE is_deleted = 0"))
+    assert not problems("Sipariş veren müşterilerin yüzde kaçı iki kez alışveriş etti?", buyers.format("WHERE is_deleted = 0"))
+    everyone = "SELECT 100.0 * SUM(is_deleted) / COUNT(*) FROM v_customers"
+    assert not problems("Müşterilerin yüzde kaçı hesabını silmiş?", everyone)
+
+
+@pytest.mark.parametrize(
+    ("question", "one"),
+    [
+        ("Ankara'da en çok hangi kategoriden alışveriş yapılmış?", True),
+        ("2025'te en düşük cirolu ay hangisi?", True),
+        ("En çok harcayan müşterimiz kim?", True),
+        ("En çok satan 5 ürün hangisi?", False),
+        ("En çok satan üç ürün hangisi?", False),
+        ("En çok satan ürünler hangileri?", False),
+        ("En çok hangi ürünler satılıyor?", False),
+        ("Her ay en çok satan ürün hangisi?", False),
+        ("Şehirlere göre en çok satan ürün hangisi?", False),
+        ("Hangi ürünün fiyatı 100 TL?", False),
+    ],
+)
+def test_questions_that_ask_for_a_single_record(question, one):
+    assert asks_for_one(question) is one
 
 
 def test_filters_in_a_left_join_condition_do_not_filter():
@@ -211,5 +256,6 @@ def test_an_amount_next_to_a_share_is_questioned_unless_asked(question, unasked)
 def test_the_prompt_examples_pass_the_review(db):
     for example in ExampleStore().queries:
         assert not find_problems(example["question"], example["sql"], db.profile.filter_values), example["question"]
+        assert not asks_for_one(example["question"]) or len(db.run(example["sql"]).rows) == 1, example["question"]
         formats = {column["name"]: column["format"] for column in example["columns"]}
         assert not unasked_amounts(example["question"], formats), example["question"]

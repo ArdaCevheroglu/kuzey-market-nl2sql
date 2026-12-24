@@ -81,6 +81,15 @@
     "assumptions": []
   },
   {
+    "question": "Ekim ayında günlük ortalama ciro ne kadar?",
+    "analysis": "Önce günlere göre topla, sonra günlük toplamların ortalamasını al. Satırların ortalaması sipariş kalemini verirdi.",
+    "action": "query",
+    "sql": "SELECT ROUND(AVG(gunluk_ciro), 2) AS ortalama_ciro FROM (SELECT SUM(revenue) AS gunluk_ciro FROM v_sales WHERE order_month = '2025-10' GROUP BY order_date)",
+    "columns": [{"name": "ortalama_ciro", "label": "günlük ortalama ciro", "format": "money"}],
+    "answer": "Ekim 2025'te günlük ortalama ciro {ortalama_ciro} oldu.",
+    "assumptions": ["Hiç satış olmayan günler ortalamaya girmez."]
+  },
+  {
     "question": "Siparişlerin yüzde kaçında kupon kullanılmış?",
     "analysis": "Kupon v_orders.coupon_code, oran bütün siparişler üzerinden.",
     "action": "query",

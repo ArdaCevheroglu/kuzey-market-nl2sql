@@ -26,6 +26,10 @@ _KEYWORDS = "SELECT|COUNT|SUM|AVG|DISTINCT|JOIN|WHERE|GROUP BY|ORDER BY|LIMIT"
 TECHNICAL = re.compile(rf"\b(?:{_NAMES}|[a-z]+(?:_[a-z]+)+|{_KEYWORDS})\b")
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
+# Model sonucu görmeden "yüzde ... arttı" yazar. Değer eksi çıkarsa yön çevrilir: "-%9,99 arttı" -> "%9,99 azaldı".
+OPPOSITES = {"arttı": "azaldı", "artmış": "azalmış", "yükseldi": "düştü", "büyüdü": "küçüldü", "fazla": "az", "fazladır": "azdır"}
+NEGATIVE_RISE = re.compile(rf"-(%?\d[\d.,]*)([^.\d-]*?)\b({'|'.join(OPPOSITES)})\b")
+
 
 @dataclass(frozen=True)
 class Column:
@@ -155,7 +159,8 @@ def _fill(template: str, names: list[str], cells: list[str]) -> str | None:
     text = PLACEHOLDER.sub(lambda match: values[match[1]], template)
     text = re.sub(r"\bTL(?:'?\w*)?\s+TL\b", "TL", text)  # model birimi kendisi de yazdıysa
     text = re.sub(r"%\s*(-?)%", r"\1%", text)
-    return re.sub(r"(%\d[\d.,]*)%\s*'?(\w*)", lambda m: f"{m[1]}'{m[2]}" if m[2] else m[1], text)  # "%7,47%si"
+    text = re.sub(r"(%\d[\d.,]*)%\s*'?(\w*)", lambda m: f"{m[1]}'{m[2]}" if m[2] else m[1], text)  # "%7,47%si"
+    return NEGATIVE_RISE.sub(lambda m: f"{m[1]}{m[2]}{OPPOSITES[m[3]]}", text)
 
 
 def unsaid_numbers(template: str, result: Result) -> list[str]:
