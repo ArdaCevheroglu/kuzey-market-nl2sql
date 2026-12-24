@@ -1,0 +1,86 @@
+"""Hata vermeden yanlış sayı döndüren sorgular için denetimler.
+
+SQLite bozuk sorguda hata verir, eksik sorguda vermez: "Moda'da kaç ürün var?" sorusunda kategori
+koşulu atlanırsa sorgu çalışır ve bütün ürünleri sayar. Buradaki denetimler geliştirme sorularında
+görülen bu tür eksikleri arar. Bulunanlar modele geri gönderilir. Aynı itiraz ikinci kez yapılmaz,
+çünkü koşul bazen gerçekten gereksizdir.
+
+Kalıplar `fold` edilmiş metinde aranır: küçük harf, Türkçe karaktersiz, tek boşluklu.
+"""
+
+from __future__ import annotations
+
+import re
+
+from .semantic import fold
+
+# Şehir ya da kategori adından sonra gelebilecek ekler: izmirli, istanbuldaki, kitapların.
+# Rastgele bir devamı kabul etmek "Muş"u "müşteri"de, "Kars"ı "karşılaştır"da bulurdu.
+_SUFFIX = r"(?:l[iu]\w*|l[ae]r\w*|[dt][ae](?:n|ki\w*)?)?"
+
+# Soruda ilk kalıp geçiyorsa sorguda ikincisi de geçmelidir.
+_REQUIRED = (
+    (
+        r"\b(?:kac(?: (?:farkli|ayri|tekil|yeni|aktif))*|en (?:cok|fazla|az)) (?:musteri|kisi)|\bmusteri\w* (?:sayi|yuzde kac)",
+        r"\bis_deleted\b",
+        "Müşteri sayısına hesabını silenler girmez. is_deleted = 0 koşulunu ekle.",
+    ),
+    (
+        r"\bsatista(?:ki\w*)?\b|\baktif urun|\bartik satil(?:mayan|miyor)",
+        r"\bis_active\b",
+        "Ürünün satışta olup olmadığı is_active sütunundadır (1: satışta, 0: artık satılmıyor). Bu koşulu ekle.",
+    ),
+    (
+        r"\bhic\b.*\w(?:mayan|meyen|mamis|memis)|\ben az (?:satan|satil|siparis ver|harcayan|iade)",
+        r"\bleft join\b|\bnot exists\b|\bnot in\b|\bcoalesce\b|\bexcept\b|\bis null\b",
+        "Hiç kaydı olmayanlar da sonuca girer. FROM'a ürünleri ya da müşterileri yaz, NOT EXISTS ya da "
+        "LEFT JOIN ile COALESCE(SUM(...), 0) kullan.",
+    ),
+)
+
+_NAME_FILTER = re.compile(r"\b(?:customer|full)_name\)* ?(?:=|like\b|glob\b|in\b)")
+_TOTAL = re.compile(r"\b(?:sum|count|avg)\(")
+_FILTER_IN_LEFT_JOIN = re.compile(r"\bleft join\b(?:(?!\b(?:join|where|group by)\b).)*\bis_(?:active|deleted)\b")
+
+# SELECT SUM(x) FROM ... ORDER BY ... LIMIT 5. Tek satır döndüğü için LIMIT etkisizdir, toplam bütün
+# kayıtlardan hesaplanır. GROUP BY ve pencere fonksiyonu (OVER) varsa sorun yoktur.
+_BALANCED = r"(?:(?!\b(?:select|group by)\b)(?:[^()]|\((?:[^()]|\([^()]*\))*\)))*"
+_LIMIT_ON_TOTAL = re.compile(
+    r"\bselect (?:(?!\b(?:from|select)\b).)*\b(?:sum|count|avg)\((?:(?!\b(?:from|select|over)\b).)*\bfrom\b"
+    rf"{_BALANCED}\border by\b{_BALANCED}\blimit (?!1\b)\d"
+)
+
+
+def find_problems(question: str, sql: str, known_values: list[str]) -> list[str]:
+    """Bulduğu eksikleri modele yazılacak cümleler olarak döner. known_values: kategori, şehir ve kupon adları."""
+    asked, written = fold(question), fold(sql)
+
+    mentioned = dict.fromkeys(re.findall(r"\b20\d\d\b", question))
+    mentioned |= {value: None for value in known_values if re.search(rf"\b{re.escape(fold(value))}{_SUFFIX}\b", asked)}
+    problems = [
+        f"Soruda '{value}' geçiyor ama sorguda bu koşul yok. Filtreyi ekle." for value in mentioned if fold(value) not in written
+    ]
+    problems += [
+        advice for pattern, required, advice in _REQUIRED if re.search(pattern, asked) and not re.search(required, written)
+    ]
+    if _LIMIT_ON_TOTAL.search(written):
+        problems.append("Toplama yapan SELECT'te LIMIT etkisizdir. Önce alt sorguda sırala ve LIMIT uygula, sonra dışarıda topla.")
+    if _FILTER_IN_LEFT_JOIN.search(written):
+        problems.append("LEFT JOIN'in ON koşuluna yazılan is_active ya da is_deleted satır elemez. Bu koşulu WHERE'e taşı.")
+    if _uses_main_category_unasked(asked, written):
+        problems.append("Soru ana kategori demiyor. Kırılımda main_category yerine category kullan ve bunu varsayım olarak yaz.")
+    if _merges_namesakes(written):
+        problems.append("Aynı adı taşıyan farklı müşteriler var. customer_id ile grupla, SELECT'te kimlik yerine ad ve şehri göster.")
+    return problems
+
+
+def _uses_main_category_unasked(asked: str, written: str) -> bool:
+    filtered = re.search(r"\bmain_category ?(?:=|in\b)", written)  # "Moda ve Kitap kategorilerini karşılaştır"
+    return "kategori" in asked and "ana kategori" not in asked and "main_category" in written and not filtered
+
+
+def _merges_namesakes(written: str) -> bool:
+    if not _NAME_FILTER.search(written) or not re.search(r"\bv_(?:sales|orders|returns|cancelled_items)\b", written):
+        return False
+    grouped = re.search(r"\bgroup by [^()]*\bcustomer_id\b", written)
+    return "city" not in written or bool(_TOTAL.search(written) and not grouped)
