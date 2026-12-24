@@ -153,6 +153,15 @@
     "assumptions": ["Yalnızca satıştaki (aktif) ürünler listelendi."]
   },
   {
+    "question": "Satıştaki kitaplardan en az satan 5 tanesi hangileri?",
+    "analysis": "Hiç satılmayan ürünler de sayılır, o yüzden v_products'tan LEFT JOIN. Süzme koşulları WHERE'de.",
+    "action": "query",
+    "sql": "SELECT p.product_name AS urun, COALESCE(SUM(s.quantity), 0) AS satis_adedi FROM v_products p LEFT JOIN v_sales s ON s.product_id = p.product_id WHERE p.is_active = 1 AND p.category_id IN (SELECT category_id FROM v_category_tree WHERE ancestor = 'Kitap') GROUP BY p.product_id ORDER BY satis_adedi LIMIT 5",
+    "columns": [{"name": "urun", "label": "ürün", "format": "text"}, {"name": "satis_adedi", "label": "satış adedi", "format": "count"}],
+    "answer": "Satıştaki kitaplar arasında en az satan 5 ürün:",
+    "assumptions": ["Hiç satılmamış ürünler 0 adetle sıralamaya dahildir."]
+  },
+  {
     "question": "En az sipariş veren 5 müşterimiz kim?",
     "analysis": "Hiç sipariş vermeyenler de sayılır, o yüzden v_customers'tan LEFT JOIN. Müşteri listesi: is_deleted = 0.",
     "action": "query",
@@ -160,6 +169,15 @@
     "columns": [{"name": "musteri", "label": "müşteri", "format": "text"}, {"name": "sehir", "label": "şehir", "format": "text"}, {"name": "siparis_sayisi", "label": "sipariş sayısı", "format": "count"}],
     "answer": "En az sipariş veren 5 müşteri:",
     "assumptions": ["Hiç sipariş vermemiş müşteriler 0 siparişle listeye dahildir."]
+  },
+  {
+    "question": "Hesabını silen müşteriler toplam kaç sipariş vermişti?",
+    "analysis": "Yalnızca silinmiş hesaplar soruluyor: is_deleted = 1. Ad tekil olmadığı için customer_id ile eşleştir.",
+    "action": "query",
+    "sql": "SELECT COUNT(*) AS siparis_sayisi FROM v_orders WHERE customer_id IN (SELECT customer_id FROM v_customers WHERE is_deleted = 1)",
+    "columns": [{"name": "siparis_sayisi", "label": "sipariş sayısı", "format": "count"}],
+    "answer": "Hesabını silen müşteriler toplam {siparis_sayisi} sipariş vermişti.",
+    "assumptions": []
   },
   {
     "question": "Zeynep Kara toplam kaç sipariş verdi?",
@@ -222,6 +240,15 @@
     "sql": "SELECT ROUND(100.0 * SUM(CASE WHEN p.main_category = 'Kozmetik' THEN s.revenue ELSE 0 END) / SUM(s.revenue), 2) AS pay FROM v_sales s JOIN v_products p ON p.product_id = s.product_id",
     "columns": [{"name": "pay", "label": "ciro payı", "format": "percent"}],
     "answer": "Kozmetik kategorisinin toplam ciro içindeki payı {pay}.",
+    "assumptions": []
+  },
+  {
+    "question": "Ev & Yaşam cirosunun yüzde kaçı mutfak ürünlerinden geliyor?",
+    "analysis": "Payda Ev & Yaşam cirosu, pay onun alt kategorisi Mutfak. v_category_tree yalnızca IN içinde, satırlar çoğalmasın.",
+    "action": "query",
+    "sql": "SELECT ROUND(100.0 * SUM(CASE WHEN p.category_id IN (SELECT category_id FROM v_category_tree WHERE ancestor = 'Mutfak') THEN s.revenue ELSE 0 END) / SUM(s.revenue), 2) AS pay FROM v_sales s JOIN v_products p ON p.product_id = s.product_id WHERE p.category_id IN (SELECT category_id FROM v_category_tree WHERE ancestor = 'Ev & Yaşam')",
+    "columns": [{"name": "pay", "label": "cirodaki pay", "format": "percent"}],
+    "answer": "Ev & Yaşam cirosunun {pay} kadarı mutfak ürünlerinden geliyor.",
     "assumptions": []
   },
   {

@@ -31,7 +31,8 @@ class View:
 
 CATEGORY_TREE = View(
     "v_category_tree",
-    "Yalnızca kategori filtresi için, saymak için değil. Her kategori, kendisi ve bütün alt kategorileriyle eşleşir.",
+    "Yalnızca kategori filtresi için, saymak için değil. Her kategori, kendisi ve bütün alt kategorileriyle eşleşir; "
+    "ancestor süzülmeden bağlanırsa satırlar çoğalır.",
     {
         "ancestor": "kategori adı (ana, ara ya da alt düzey)",
         "category_id": "bu kategorinin ya da alt kategorilerinden birinin kimliği",

@@ -66,6 +66,38 @@ def test_items_without_any_record_must_be_included(question):
     assert not problems("En az 3 sipariş veren şehirler?", inner_join)  # "en az" burada alt sınır
 
 
+def test_refunds_are_subtracted_only_from_net_revenue():
+    gross, net = "SELECT SUM(revenue) FROM v_sales", "SELECT SUM(revenue - refund_amount) FROM v_sales"
+    assert "iadeler düşülmez" in problems("Silinmiş müşterilerin toplam cirosu?", net) and not problems("Toplam ciro?", gross)
+    assert "Net ciro" in problems("Aylık net ciromuz?", gross) and not problems("Aylık net ciromuz?", net)
+    assert not problems("İadeler düşülünce ciro ne kadar?", net)
+
+
+def test_customers_who_ordered_are_not_mixed_with_those_who_never_did():
+    never_returned = "SELECT COUNT(*) FROM v_customers WHERE is_deleted = 0 AND customer_id NOT IN (SELECT customer_id FROM v_returns)"
+    assert "Sipariş vermiş olma" in problems("Sipariş verip hiç iade yapmamış kaç müşterimiz var?", never_returned)
+    assert not problems("Hiç iade yapmamış kaç müşterimiz var?", never_returned)
+    ordered = f"{never_returned} AND customer_id IN (SELECT customer_id FROM v_orders)"
+    assert not problems("Sipariş verip hiç iade yapmamış kaç müşterimiz var?", ordered)
+
+
+def test_shares_keep_sales_with_an_unknown_city_in_the_total():
+    share = "SELECT city, 100.0 * SUM(revenue) / SUM(SUM(revenue)) OVER () AS pay FROM v_sales {} GROUP BY city"
+    assert "paydadan düşer" in problems("Şehirlerin cirodaki payı?", share.format("WHERE city IS NOT NULL"))
+    assert not problems("Şehirlerin cirodaki payı?", share.format(""))
+    whole = "SELECT city, 100.0 * SUM(revenue) / (SELECT SUM(revenue) FROM v_sales) FROM v_sales WHERE city IS NOT NULL GROUP BY city"
+    assert not problems("Şehirlerin cirodaki payı?", whole)
+
+
+def test_the_category_tree_must_be_filtered_when_joined():
+    joined = "SELECT {} FROM v_sales s JOIN v_products p ON p.product_id = s.product_id JOIN v_category_tree t ON t.category_id = p.category_id {}"
+    share = "SUM(CASE WHEN t.ancestor = 'Moda' THEN s.revenue ELSE 0 END) / SUM(s.revenue)"
+    assert "satırlar çoğalır" in problems("Moda cirosunun payı?", joined.format(share, "WHERE p.main_category = 'Moda'"))
+    assert not problems("Moda ve Kitap cirosu?", joined.format("SUM(s.revenue)", "WHERE t.ancestor IN ('Moda', 'Kitap')"))
+    subquery = "SELECT COUNT(*) FROM v_products WHERE category_id IN (SELECT category_id FROM v_category_tree WHERE ancestor = 'Moda')"
+    assert not problems("Moda kategorisinde kaç ürün var?", subquery)
+
+
 @pytest.mark.parametrize(
     ("sql", "useless"),
     [
@@ -124,6 +156,15 @@ def test_customers_sharing_a_name_must_not_be_merged():
     assert not problems(question, f"{joined} GROUP BY c.customer_id")
     assert not problems("Selin Öztürk'ün siparişleri?", "SELECT city, order_date FROM v_orders WHERE customer_name = 'Selin Öztürk'")
     assert not problems("Selin Öztürk adında biri var mı?", "SELECT COUNT(*) FROM v_customers WHERE full_name = 'Selin Öztürk'")
+
+
+@pytest.mark.parametrize(
+    "condition",
+    ["customer_name IN (SELECT full_name FROM v_customers WHERE is_deleted = 1)", "EXISTS (SELECT 1 FROM v_customers c WHERE c.full_name = s.customer_name)"],
+)
+def test_customers_are_matched_by_id_not_by_name(condition):
+    found = problems("Hesabını silmiş müşterilerin cirosu?", f"SELECT SUM(revenue) FROM v_sales s WHERE {condition}")
+    assert "adla eşleştirme" in found and "ile grupla" not in found  # soru toplam istiyor, kişi listesi değil
 
 
 @pytest.mark.parametrize(

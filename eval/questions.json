@@ -78,7 +78,7 @@
     "gold_sql": "WITH RECURSIVE t(id) AS (SELECT category_id FROM categories WHERE name = 'Kadın Giyim' UNION ALL SELECT c.category_id FROM categories c JOIN t ON c.parent_id = t.id) SELECT ROUND(SUM(i.quantity * i.unit_price - i.discount_amount), 2) FROM order_items i JOIN orders o ON o.order_id = i.order_id JOIN products p ON p.product_id = i.product_id WHERE o.status <> 'cancelled' AND p.category_id IN (SELECT id FROM t) AND strftime('%Y', o.order_ts, '+3 hours') = '2025'"
   },
   {
-    "id": "O8", "split": "holdout", "level": "orta", "topic": "silinmiş müşteri",
+    "id": "O8", "split": "dev", "level": "orta", "topic": "silinmiş müşteri",
     "question": "Hesabını silmiş müşterilerin toplam cirosu ne kadar?",
     "gold_sql": "SELECT ROUND(SUM(i.quantity * i.unit_price - i.discount_amount), 2) FROM order_items i JOIN orders o ON o.order_id = i.order_id JOIN customers c ON c.customer_id = o.customer_id WHERE o.status <> 'cancelled' AND c.is_deleted = 1"
   },
@@ -414,5 +414,57 @@
     "question": "2025'in ilk yarısı ile ikinci yarısının cirosunu karşılaştır.",
     "gold_sql": "WITH h AS (SELECT CASE WHEN strftime('%m', o.order_ts, '+3 hours') <= '06' THEN 1 ELSE 2 END AS yari, SUM(i.quantity * i.unit_price - i.discount_amount) AS ciro FROM order_items i JOIN orders o ON o.order_id = i.order_id WHERE o.status <> 'cancelled' AND strftime('%Y', o.order_ts, '+3 hours') = '2025' GROUP BY 1) SELECT ROUND(ciro, 2) FROM h",
     "also_ok": ["WITH h AS (SELECT CASE WHEN strftime('%m', o.order_ts, '+3 hours') <= '06' THEN 1 ELSE 2 END AS yari, SUM(i.quantity * i.unit_price - i.discount_amount) AS ciro FROM order_items i JOIN orders o ON o.order_id = i.order_id WHERE o.status <> 'cancelled' AND strftime('%Y', o.order_ts, '+3 hours') = '2025' GROUP BY 1) SELECT ROUND(MAX(CASE yari WHEN 1 THEN ciro END), 2), ROUND(MAX(CASE yari WHEN 2 THEN ciro END), 2) FROM h"]
+  },
+  {
+    "id": "E35", "split": "dev", "level": "orta", "topic": "ana kategori",
+    "question": "Kasım 2025'te en çok ciro yapan ana kategori hangisi, cirosu ne kadar?",
+    "gold_sql": "WITH RECURSIVE t(root, id) AS (SELECT name, category_id FROM categories UNION ALL SELECT t.root, c.category_id FROM categories c JOIN t ON c.parent_id = t.id) SELECT t.root, ROUND(SUM(i.quantity * i.unit_price - i.discount_amount), 2) AS ciro FROM order_items i JOIN orders o ON o.order_id = i.order_id JOIN products p ON p.product_id = i.product_id JOIN t ON t.id = p.category_id WHERE o.status <> 'cancelled' AND strftime('%Y-%m', o.order_ts, '+3 hours') = '2025-11' AND t.root IN (SELECT name FROM categories WHERE parent_id IS NULL) GROUP BY t.root ORDER BY ciro DESC LIMIT 1"
+  },
+  {
+    "id": "E36", "split": "dev", "level": "orta", "topic": "iade oranı",
+    "question": "Elektronik kategorisinde iade oranı yüzde kaç?",
+    "gold_sql": "WITH RECURSIVE t(root, id) AS (SELECT name, category_id FROM categories UNION ALL SELECT t.root, c.category_id FROM categories c JOIN t ON c.parent_id = t.id) SELECT ROUND(100.0 * SUM((SELECT COALESCE(SUM(r.quantity), 0) FROM returns r WHERE r.order_item_id = i.order_item_id)) / SUM(i.quantity), 2) FROM order_items i JOIN orders o ON o.order_id = i.order_id JOIN products p ON p.product_id = i.product_id WHERE o.status <> 'cancelled' AND p.category_id IN (SELECT id FROM t WHERE root = 'Elektronik')"
+  },
+  {
+    "id": "E37", "split": "dev", "level": "orta", "topic": "ortalama sepet",
+    "question": "Ankara'daki müşterilerin ortalama sepet tutarı ne kadar?",
+    "gold_sql": "SELECT ROUND(SUM(i.quantity * i.unit_price - i.discount_amount) / COUNT(DISTINCT o.order_id), 2) FROM order_items i JOIN orders o ON o.order_id = i.order_id JOIN customers c ON c.customer_id = o.customer_id WHERE o.status <> 'cancelled' AND LOWER(TRIM(c.city)) = 'ankara'"
+  },
+  {
+    "id": "E38", "split": "dev", "level": "orta", "topic": "net ciro",
+    "question": "Ocak 2025'te net ciromuz ne kadardı?",
+    "gold_sql": "SELECT ROUND(SUM(i.quantity * i.unit_price - i.discount_amount - (SELECT COALESCE(SUM(r.refund_amount), 0) FROM returns r WHERE r.order_item_id = i.order_item_id)), 2) FROM order_items i JOIN orders o ON o.order_id = i.order_id WHERE o.status <> 'cancelled' AND strftime('%Y-%m', o.order_ts, '+3 hours') = '2025-01'"
+  },
+  {
+    "id": "E39", "split": "dev", "level": "orta", "topic": "silinmiş müşteri",
+    "question": "Müşterilerin yüzde kaçı hesabını silmiş?",
+    "gold_sql": "SELECT ROUND(100.0 * SUM(is_deleted) / COUNT(*), 2) FROM customers"
+  },
+  {
+    "id": "E40", "split": "dev", "level": "orta", "topic": "sipariş tutarı",
+    "question": "En yüksek tutarlı siparişimizin tutarı ne kadar?",
+    "gold_sql": "SELECT ROUND(SUM(i.quantity * i.unit_price - i.discount_amount), 2) AS tutar FROM order_items i JOIN orders o ON o.order_id = i.order_id WHERE o.status <> 'cancelled' GROUP BY o.order_id ORDER BY tutar DESC LIMIT 1"
+  },
+  {
+    "id": "E41", "split": "dev", "level": "kolay", "topic": "fiyat",
+    "question": "Liste fiyatı 1.000 TL'nin üzerinde olan kaç ürün satışta?",
+    "gold_sql": "SELECT COUNT(*) FROM products WHERE is_active = 1 AND list_price > 1000"
+  },
+  {
+    "id": "E42", "split": "dev", "level": "orta", "topic": "kupon",
+    "question": "Kuponlar en çok hangi ayda kullanılmış, o ay kaç siparişte kupon var?",
+    "gold_sql": "SELECT strftime('%Y-%m', order_ts, '+3 hours') AS ay, COUNT(*) AS n FROM orders WHERE coupon_code IS NOT NULL GROUP BY ay ORDER BY n DESC LIMIT 1",
+    "also_ok": ["SELECT strftime('%Y-%m', order_ts, '+3 hours') AS ay, COUNT(*) AS n FROM orders WHERE coupon_code IS NOT NULL AND status <> 'cancelled' GROUP BY ay ORDER BY n DESC LIMIT 1"]
+  },
+  {
+    "id": "E43", "split": "dev", "level": "zor", "topic": "kategori payı",
+    "question": "Telefon kategorisinin cirosu Elektronik cirosunun yüzde kaçı?",
+    "gold_sql": "WITH RECURSIVE t(root, id) AS (SELECT name, category_id FROM categories UNION ALL SELECT t.root, c.category_id FROM categories c JOIN t ON c.parent_id = t.id) SELECT ROUND(100.0 * SUM(CASE WHEN p.category_id IN (SELECT id FROM t WHERE root = 'Telefon') THEN i.quantity * i.unit_price - i.discount_amount ELSE 0 END) / SUM(i.quantity * i.unit_price - i.discount_amount), 2) FROM order_items i JOIN orders o ON o.order_id = i.order_id JOIN products p ON p.product_id = i.product_id WHERE o.status <> 'cancelled' AND p.category_id IN (SELECT id FROM t WHERE root = 'Elektronik')"
+  },
+  {
+    "id": "E44", "split": "dev", "level": "orta", "topic": "sipariş içeriği",
+    "question": "Bir siparişte en fazla kaç farklı ürün var?",
+    "gold_sql": "SELECT MAX(n) FROM (SELECT COUNT(DISTINCT product_id) AS n FROM order_items GROUP BY order_id)",
+    "also_ok": ["SELECT MAX(n) FROM (SELECT COUNT(DISTINCT i.product_id) AS n FROM order_items i JOIN orders o ON o.order_id = i.order_id WHERE o.status <> 'cancelled' GROUP BY i.order_id)"]
   }
 ]

@@ -35,7 +35,17 @@ _REQUIRED = (
         r"\bhic\b.*\w(?:mayan|meyen|mamis|memis)|\ben az (?:satan|satil|siparis ver|harcayan|iade)",
         r"\bleft join\b|\bnot exists\b|\bnot in\b|\bcoalesce\b|\bexcept\b|\bis null\b",
         "Hiç kaydı olmayanlar da sonuca girer. FROM'a ürünleri ya da müşterileri yaz, NOT EXISTS ya da "
-        "LEFT JOIN ile COALESCE(SUM(...), 0) kullan.",
+        "LEFT JOIN ile COALESCE(SUM(...), 0) kullan. Süzme koşulları WHERE'de kalsın.",
+    ),
+    (
+        r"\bsiparis ver(?:ip|en|mis)\b|\balisveris yap(?:ip|an|mis)\b",
+        r"\b(?:v_)?(?:orders|sales)\b",
+        "Sipariş vermiş olma koşulu sorguda yok. Hiç siparişi olmayan müşterileri ele.",
+    ),
+    (
+        r"\bnet (?:ciro|gelir|satis)",
+        r"\brefund_amount\b",
+        "Net ciro, iade edilen tutar düşülmüş cirodur: SUM(revenue - refund_amount).",
     ),
 )
 
@@ -49,16 +59,32 @@ _TIME_WORD = re.compile(
     rf"\b(?:20\d\d|yil|sene|mevsim|ceyre|hafta|gun|saat|donem|son \d|{fold('|'.join(MONTHS))}|ay(?:da|in\w*|i|a|lar\w*|lik\w*)?\b)"
 )
 
-_NAME_FILTER = re.compile(r"\b(?:customer|full)_name\)* ?(?:=|like\b|glob\b|in\b)")
+# customer_name = 'Selin Öztürk' bir kişiyi arar, customer_name IN (SELECT full_name ...) iki listeyi adla eşler.
+_NAME_FILTER = re.compile(r"\b(?:customer|full)_name\)* ?(?:=|like\b|glob\b|in ?\() ?(?:\w+\()?'")
+_NAME_JOIN = r"\b(?:customer|full)_name\)* ?(?:=|in ?\() ?(?:select\b|\w+\.(?:customer|full)_name\b)"
 _TOTAL = re.compile(r"\b(?:sum|count|avg)\(")
-_FILTER_IN_LEFT_JOIN = re.compile(r"\bleft join\b(?:(?!\b(?:join|where|group by)\b).)*\bis_(?:active|deleted)\b")
 
 # SELECT SUM(x) FROM ... ORDER BY ... LIMIT 5. Tek satır döndüğü için LIMIT etkisizdir, toplam bütün
 # kayıtlardan hesaplanır. GROUP BY ve pencere fonksiyonu (OVER) varsa sorun yoktur.
 _BALANCED = r"(?:(?!\b(?:select|group by)\b)(?:[^()]|\((?:[^()]|\([^()]*\))*\)))*"
-_LIMIT_ON_TOTAL = re.compile(
+_LIMIT_ON_TOTAL = (
     r"\bselect (?:(?!\b(?:from|select)\b).)*\b(?:sum|count|avg)\((?:(?!\b(?:from|select|over)\b).)*\bfrom\b"
     rf"{_BALANCED}\border by\b{_BALANCED}\blimit (?!1\b)\d"
+)
+
+# Soru ne olursa olsun geri gönderilen SQL kalıpları.
+_MISTAKES = (
+    (_LIMIT_ON_TOTAL, "Toplama yapan SELECT'te LIMIT etkisizdir. Önce alt sorguda sırala ve LIMIT uygula, sonra dışarıda topla."),
+    (
+        r"\bleft join\b(?:(?!\b(?:join|where|group by)\b).)*\bis_(?:active|deleted)\b",
+        "LEFT JOIN'in ON koşuluna yazılan is_active ya da is_deleted satır elemez. Bu koşulu WHERE'e taşı.",
+    ),
+    (_NAME_JOIN, "Müşterileri adla eşleştirme, aynı adı taşıyanlar karışır. customer_id ile eşleştir."),
+    (
+        r"^(?=.*\bcity is not null\b).*\bover ?\( ?\)",
+        "OVER () toplamına yalnızca WHERE'den kalan satırlar girer, şehri bilinmeyenler paydadan düşer. "
+        "Paydayı (SELECT SUM(...) FROM ...) alt sorgusuyla hesapla.",
+    ),
 )
 
 
@@ -74,12 +100,16 @@ def find_problems(question: str, sql: str, known_values: list[str]) -> list[str]
     problems += [
         advice for pattern, required, advice in _REQUIRED if re.search(pattern, asked) and not re.search(required, written)
     ]
+    if re.search(r"\bciro", asked) and not re.search(r"\bnet\b|\biade", asked) and "refund_amount" in written:
+        problems.append("Soru net ciro demiyor. Ciro denince iadeler düşülmez: refund_amount'u çıkar, SUM(revenue) kullan.")
     if (year := _WHOLE_YEAR.search(written)) and not _TIME_WORD.search(asked):
         problems.append(f"Soruda dönem geçmiyor ama sorgu yalnızca {year[1] or year[2]} yılını alıyor. Yıl koşulunu kaldır, bütün veriyi kullan.")
-    if _LIMIT_ON_TOTAL.search(written):
-        problems.append("Toplama yapan SELECT'te LIMIT etkisizdir. Önce alt sorguda sırala ve LIMIT uygula, sonra dışarıda topla.")
-    if _FILTER_IN_LEFT_JOIN.search(written):
-        problems.append("LEFT JOIN'in ON koşuluna yazılan is_active ya da is_deleted satır elemez. Bu koşulu WHERE'e taşı.")
+    problems += [advice for pattern, advice in _MISTAKES if re.search(pattern, written)]
+    if _multiplies_rows_by_category(written):
+        problems.append(
+            "v_category_tree her ürünü bütün üst kategorileriyle eşler, süzmeden bağlanınca satırlar çoğalır. "
+            "Kategoriyi category_id IN (SELECT category_id FROM v_category_tree WHERE ancestor = '...') ile seç."
+        )
     if _uses_main_category_unasked(asked, written):
         problems.append("Soru ana kategori demiyor. Kırılımda main_category yerine category kullan ve bunu varsayım olarak yaz.")
     if _merges_namesakes(written):
@@ -97,6 +127,11 @@ def unasked_amounts(question: str, formats: dict[str, str]) -> list[str]:
 def _uses_main_category_unasked(asked: str, written: str) -> bool:
     filtered = re.search(r"\bmain_category ?(?:=|in\b)", written)  # "Moda ve Kitap kategorilerini karşılaştır"
     return "kategori" in asked and "ana kategori" not in asked and "main_category" in written and not filtered
+
+
+def _multiplies_rows_by_category(written: str) -> bool:
+    outside_case = re.sub(r"\bcase when\b.*?\bend\b", "", written)  # CASE satır elemez
+    return bool(re.search(r"\bjoin v_category_tree\b", written)) and not re.search(r"\b(?:ancestor|is_main)\b", outside_case)
 
 
 def _merges_namesakes(written: str) -> bool:
