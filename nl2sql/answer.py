@@ -93,9 +93,10 @@ def _spell_date(match: re.Match[str]) -> str:
 def _plain(text: str) -> str:
     """Modelin yazdığı metni SQL bilmeyen okur için sadeleştirir.
 
-    2025-11 -> Kasım 2025, shipped -> kargoda. Teknik ad geçen parantez ve cümleler atılır.
+    2025-11 -> Kasım 2025, shipped -> kargoda, NULL -> boş. Teknik ad geçen parantez ve cümleler atılır.
     """
     text = ISO_DATE.sub(_spell_date, text)
+    text = re.sub(r"\bNULL\b", "boş", text)
     text = re.sub(rf"\b(?:{'|'.join(STATUS_NAMES)})\b", lambda match: STATUS_NAMES[match[0]], text)
     text = re.sub(r"\s*\([^()]*\)", lambda match: "" if _is_technical(match[0]) else match[0], text)
     return " ".join(sentence for sentence in split_sentences(text) if not _is_technical(sentence))
