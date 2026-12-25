@@ -134,12 +134,14 @@ def disclose_cancelled(question: str, sql: str, assumptions: list[str], counted:
     if "iptal" in fold(question) or not re.search(r"\bv_(?:sales|orders)\b", sql):
         return assumptions
     kept = [" ".join(s for s in split_sentences(text) if "iptal" not in fold(s)) for text in assumptions]
+    sales = "v_sales" in sql
     revenue = re.search(r"\b(?:revenue|refund_amount)\b", sql)
     order_count = re.search(r"\bAS\s+\w*siparis", sql, re.IGNORECASE)
     note = ""
     if counted and not re.search(r"\bstatus\b", sql):
-        note = "İptal edilen siparişler ciroya dahil değildir, sipariş sayımına dahildir." if revenue else "İptal edilen siparişler dahildir."
-    elif not counted and ("v_sales" in sql and (order_count or not revenue) or re.search(r"status\s*(?:<>|!=)\s*'cancelled'", sql)):
+        without = "ciroya" if revenue else "satış adedine" if sales else ""
+        note = f"İptal edilen siparişler {without} dahil değildir, sipariş sayımına dahildir." if without else "İptal edilen siparişler dahildir."
+    elif not counted and (sales and (order_count or not revenue) or re.search(r"status\s*(?:<>|!=)\s*'cancelled'", sql)):
         note = "İptal edilen siparişler hesaba katılmadı."
     return [text for text in [*kept, note] if text]
 

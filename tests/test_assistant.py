@@ -80,6 +80,12 @@ def test_the_note_says_whether_cancelled_orders_were_counted(db, query, count, n
     assert reply.rows[0][0] == count and reply.answer.endswith(f"Varsayım: {note}")
 
 
+def test_the_note_separates_orders_from_units_sold(db):
+    query = "SELECT (SELECT COUNT(*) FROM v_orders) AS siparis, (SELECT SUM(quantity) FROM v_sales) AS adet"
+    reply = Assistant(db, FakeLLM(plan(query, columns=[("siparis", "count"), ("adet", "count")]))).ask("Kaç sipariş aldık, kaç adet ürün sattık?")
+    assert reply.answer.endswith("Varsayım: İptal edilen siparişler satış adedine dahil değildir, sipariş sayımına dahildir.")
+
+
 def test_no_note_when_orders_are_read_only_for_the_date(db):
     last_month = "(SELECT strftime('%Y-%m', MAX(order_date), 'start of month', '-1 month') FROM v_orders)"
     query = f"SELECT COUNT(*) AS n FROM v_customers WHERE is_deleted = 0 AND substr(signup_date, 1, 7) = {last_month}"
