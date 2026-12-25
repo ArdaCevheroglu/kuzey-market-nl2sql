@@ -132,7 +132,7 @@
     "gold_sql": "WITH n AS (SELECT customer_id, REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(LOWER(TRIM(city)), 'İ', 'i'), 'ı', 'i'), 'Ş', 's'), 'ş', 's'), 'ğ', 'g') AS k FROM customers), s AS (SELECT n.k, SUM(i.quantity * i.unit_price - i.discount_amount) AS ciro FROM order_items i JOIN orders o ON o.order_id = i.order_id JOIN n ON n.customer_id = o.customer_id WHERE o.status <> 'cancelled' GROUP BY n.k) SELECT CASE k WHEN 'istanbul' THEN 'İstanbul' WHEN 'izmir' THEN 'İzmir' WHEN 'eskisehir' THEN 'Eskişehir' WHEN 'sanliurfa' THEN 'Şanlıurfa' WHEN 'mugla' THEN 'Muğla' ELSE UPPER(SUBSTR(k, 1, 1)) || SUBSTR(k, 2) END, ROUND(100.0 * ciro / (SELECT SUM(ciro) FROM s), 2) FROM s WHERE k <> '' ORDER BY ciro DESC LIMIT 3"
   },
   {
-    "id": "Z6", "split": "holdout", "level": "zor", "topic": "zaman serisi",
+    "id": "Z6", "split": "dev", "level": "zor", "topic": "zaman serisi",
     "ordered": true,
     "question": "2025'te net ciro aylara göre nasıl değişti?",
     "gold_sql": "SELECT strftime('%Y-%m', o.order_ts, '+3 hours') AS ay, ROUND(SUM(i.quantity * i.unit_price - i.discount_amount) - SUM(COALESCE((SELECT SUM(r.refund_amount) FROM returns r WHERE r.order_item_id = i.order_item_id), 0)), 2) FROM order_items i JOIN orders o ON o.order_id = i.order_id WHERE o.status <> 'cancelled' AND strftime('%Y', o.order_ts, '+3 hours') = '2025' GROUP BY 1 ORDER BY 1",

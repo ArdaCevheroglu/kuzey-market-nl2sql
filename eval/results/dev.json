@@ -12,11 +12,11 @@
     },
     "total": "7/7",
     "failures": {},
-    "median_seconds": 19.6,
-    "max_seconds": 27.7,
+    "median_seconds": 17.0,
+    "max_seconds": 24.8,
     "repaired": 0,
-    "mean_input_tokens": 3752,
-    "mean_output_tokens": 137,
+    "mean_input_tokens": 3882,
+    "mean_output_tokens": 136,
     "mean_cost_usd": 0.0
   },
   "records": [
@@ -26,7 +26,7 @@
       "topic": "",
       "verdict": "doğru",
       "question": "Şu anda satışta kaç ürün var?",
-      "answer": "Şu anda satışta 107 ürün bulunmaktadır.",
+      "answer": "Şu anda satışta 107 ürün bulunuyor.",
       "sql": "WITH RECURSIVE v_category_tree AS (\n    SELECT name AS ancestor, category_id, parent_id IS NULL AS is_main FROM main.categories\n    UNION\n    SELECT t.ancestor, c.category_id, t.is_main\n    FROM v_category_tree t JOIN main.categories c ON c.parent_id = t.category_id\n),\nv_categories AS (\n    SELECT c.category_id, c.name AS category, p.name AS parent_category,\n           (SELECT t.ancestor FROM v_category_tree t\n             WHERE t.category_id = c.category_id AND t.is_main) AS main_category\n    FROM main.categories c LEFT JOIN main.categories p ON p.category_id = c.parent_id\n),\nv_products AS (\n    SELECT p.product_id, p.name AS product_name, p.category_id, c.category, c.main_category,\n           p.list_price, p.is_active, p.description\n    FROM main.products p LEFT JOIN v_categories c ON c.category_id = p.category_id\n)\nSELECT COUNT(*) AS urun_sayisi FROM v_products WHERE is_active = 1",
       "rows": [
         [
@@ -35,9 +35,9 @@
       ],
       "action": "query",
       "attempts": 1,
-      "seconds": 17.676807600000757,
-      "input_tokens": 3763,
-      "output_tokens": 106,
+      "seconds": 24.77702420000014,
+      "input_tokens": 3886,
+      "output_tokens": 108,
       "cost_usd": 0.0,
       "repairs": []
     },
@@ -48,7 +48,7 @@
       "verdict": "doğru",
       "question": "2025 yılında kaç sipariş iptal edildi?",
       "answer": "2025 yılında toplam 213 sipariş iptal edildi.",
-      "sql": "WITH RECURSIVE v_customers AS (\n    SELECT customer_id, full_name, CASE city WHEN ' İstanbul' THEN 'İstanbul' WHEN 'Eskisehir' THEN 'Eskişehir' WHEN 'ISTANBUL' THEN 'İstanbul' WHEN 'Istanbul' THEN 'İstanbul' WHEN 'Izmir' THEN 'İzmir' WHEN 'ankara' THEN 'Ankara' WHEN 'antalya' THEN 'Antalya' WHEN 'istanbul' THEN 'İstanbul' WHEN 'izmir' THEN 'İzmir' ELSE city END AS city, signup_date, is_deleted\n    FROM main.customers\n),\nv_orders AS (\n    SELECT o.order_id, o.customer_id, c.full_name AS customer_name, c.city,\n           o.status, o.coupon_code, o.shipping_fee,\n           datetime(o.order_ts, '+3 hours') AS order_time,\n           date(o.order_ts, '+3 hours') AS order_date,\n           strftime('%Y-%m', o.order_ts, '+3 hours') AS order_month\n    FROM main.orders o LEFT JOIN v_customers c ON c.customer_id = o.customer_id\n)\nSELECT COUNT(*) AS iptal_sayisi FROM v_orders WHERE status = 'cancelled' AND order_date BETWEEN '2025-01-01' AND '2025-12-31'",
+      "sql": "WITH RECURSIVE v_customers AS (\n    SELECT customer_id, full_name, CASE city WHEN ' İstanbul' THEN 'İstanbul' WHEN 'Eskisehir' THEN 'Eskişehir' WHEN 'ISTANBUL' THEN 'İstanbul' WHEN 'Istanbul' THEN 'İstanbul' WHEN 'Izmir' THEN 'İzmir' WHEN 'ankara' THEN 'Ankara' WHEN 'antalya' THEN 'Antalya' WHEN 'istanbul' THEN 'İstanbul' WHEN 'izmir' THEN 'İzmir' ELSE city END AS city, signup_date, is_deleted\n    FROM main.customers\n),\nv_orders AS (\n    SELECT o.order_id, o.customer_id, c.full_name AS customer_name, c.city,\n           o.status, o.coupon_code, o.shipping_fee,\n           datetime(o.order_ts, '+3 hours') AS order_time,\n           date(o.order_ts, '+3 hours') AS order_date,\n           strftime('%Y-%m', o.order_ts, '+3 hours') AS order_month\n    FROM main.orders o LEFT JOIN v_customers c ON c.customer_id = o.customer_id\n)\nSELECT COUNT(*) AS iptal_sayisi FROM v_orders WHERE order_date BETWEEN '2025-01-01' AND '2025-12-31' AND status = 'cancelled'",
       "rows": [
         [
           213
@@ -56,9 +56,9 @@
       ],
       "action": "query",
       "attempts": 1,
-      "seconds": 19.619758300001195,
-      "input_tokens": 3731,
-      "output_tokens": 153,
+      "seconds": 17.025101800000357,
+      "input_tokens": 3921,
+      "output_tokens": 154,
       "cost_usd": 0.0,
       "repairs": []
     },
@@ -77,8 +77,8 @@
       ],
       "action": "query",
       "attempts": 1,
-      "seconds": 17.70964559999993,
-      "input_tokens": 3739,
+      "seconds": 15.440568600000006,
+      "input_tokens": 3862,
       "output_tokens": 133,
       "cost_usd": 0.0,
       "repairs": []
@@ -89,7 +89,7 @@
       "topic": "",
       "verdict": "doğru",
       "question": "Hiç sipariş vermemiş kaç müşterimiz var?",
-      "answer": "Hiç sipariş vermemiş 88 müşterimiz var.\nVarsayım: İptal edilen siparişler dahildir.",
+      "answer": "Hiç sipariş vermemiş 88 müşterimiz var.\nVarsayımlar:\n- Hiç sipariş vermemiş müşteriler sayıma dahildir.\n- İptal edilen siparişler dahildir.",
       "sql": "WITH RECURSIVE v_customers AS (\n    SELECT customer_id, full_name, CASE city WHEN ' İstanbul' THEN 'İstanbul' WHEN 'Eskisehir' THEN 'Eskişehir' WHEN 'ISTANBUL' THEN 'İstanbul' WHEN 'Istanbul' THEN 'İstanbul' WHEN 'Izmir' THEN 'İzmir' WHEN 'ankara' THEN 'Ankara' WHEN 'antalya' THEN 'Antalya' WHEN 'istanbul' THEN 'İstanbul' WHEN 'izmir' THEN 'İzmir' ELSE city END AS city, signup_date, is_deleted\n    FROM main.customers\n),\nv_orders AS (\n    SELECT o.order_id, o.customer_id, c.full_name AS customer_name, c.city,\n           o.status, o.coupon_code, o.shipping_fee,\n           datetime(o.order_ts, '+3 hours') AS order_time,\n           date(o.order_ts, '+3 hours') AS order_date,\n           strftime('%Y-%m', o.order_ts, '+3 hours') AS order_month\n    FROM main.orders o LEFT JOIN v_customers c ON c.customer_id = o.customer_id\n)\nSELECT COUNT(*) AS musteri_sayisi FROM v_customers c LEFT JOIN v_orders o ON o.customer_id = c.customer_id WHERE c.is_deleted = 0 AND o.order_id IS NULL",
       "rows": [
         [
@@ -98,9 +98,9 @@
       ],
       "action": "query",
       "attempts": 1,
-      "seconds": 27.659869600000093,
-      "input_tokens": 3732,
-      "output_tokens": 191,
+      "seconds": 18.974529500000244,
+      "input_tokens": 3855,
+      "output_tokens": 184,
       "cost_usd": 0.0,
       "repairs": []
     },
@@ -110,7 +110,7 @@
       "topic": "",
       "verdict": "doğru",
       "question": "Elektronik kategorisinin (alt kategoriler dahil) 2025 cirosu ne kadar?",
-      "answer": "Elektronik kategorisi (alt kategoriler dahil) 2025 yılında 3.038.018,39 TL ciro yaptı.",
+      "answer": "Elektronik kategorisi, alt kategorileriyle birlikte 2025 yılında 3.038.018,39 TL ciro yaptı.",
       "sql": "WITH RECURSIVE v_category_tree AS (\n    SELECT name AS ancestor, category_id, parent_id IS NULL AS is_main FROM main.categories\n    UNION\n    SELECT t.ancestor, c.category_id, t.is_main\n    FROM v_category_tree t JOIN main.categories c ON c.parent_id = t.category_id\n),\nv_categories AS (\n    SELECT c.category_id, c.name AS category, p.name AS parent_category,\n           (SELECT t.ancestor FROM v_category_tree t\n             WHERE t.category_id = c.category_id AND t.is_main) AS main_category\n    FROM main.categories c LEFT JOIN main.categories p ON p.category_id = c.parent_id\n),\nv_products AS (\n    SELECT p.product_id, p.name AS product_name, p.category_id, c.category, c.main_category,\n           p.list_price, p.is_active, p.description\n    FROM main.products p LEFT JOIN v_categories c ON c.category_id = p.category_id\n),\nv_customers AS (\n    SELECT customer_id, full_name, CASE city WHEN ' İstanbul' THEN 'İstanbul' WHEN 'Eskisehir' THEN 'Eskişehir' WHEN 'ISTANBUL' THEN 'İstanbul' WHEN 'Istanbul' THEN 'İstanbul' WHEN 'Izmir' THEN 'İzmir' WHEN 'ankara' THEN 'Ankara' WHEN 'antalya' THEN 'Antalya' WHEN 'istanbul' THEN 'İstanbul' WHEN 'izmir' THEN 'İzmir' ELSE city END AS city, signup_date, is_deleted\n    FROM main.customers\n),\nv_orders AS (\n    SELECT o.order_id, o.customer_id, c.full_name AS customer_name, c.city,\n           o.status, o.coupon_code, o.shipping_fee,\n           datetime(o.order_ts, '+3 hours') AS order_time,\n           date(o.order_ts, '+3 hours') AS order_date,\n           strftime('%Y-%m', o.order_ts, '+3 hours') AS order_month\n    FROM main.orders o LEFT JOIN v_customers c ON c.customer_id = o.customer_id\n),\nv_sales AS (\n    SELECT i.order_item_id, i.order_id, o.customer_id, o.customer_name, o.city,\n           i.product_id, o.coupon_code, o.order_date, o.order_month, i.quantity, i.unit_price, i.discount_amount,\n           i.quantity * i.unit_price - i.discount_amount AS revenue,\n           COALESCE(r.quantity, 0) AS returned_quantity,\n           COALESCE(r.refund_amount, 0) AS refund_amount\n    FROM main.order_items i\n    JOIN v_orders o ON o.order_id = i.order_id AND o.status <> 'cancelled'\n    LEFT JOIN (SELECT order_item_id, SUM(quantity) AS quantity,\n                      SUM(refund_amount) AS refund_amount\n               FROM main.returns GROUP BY order_item_id) r ON r.order_item_id = i.order_item_id\n)\nSELECT ROUND(SUM(s.revenue), 2) AS ciro FROM v_sales s JOIN v_products p ON p.product_id = s.product_id WHERE p.category_id IN (SELECT category_id FROM v_category_tree WHERE ancestor = 'Elektronik') AND s.order_month BETWEEN '2025-01' AND '2025-12'",
       "rows": [
         [
@@ -119,9 +119,9 @@
       ],
       "action": "query",
       "attempts": 1,
-      "seconds": 24.753918300000805,
-      "input_tokens": 3901,
-      "output_tokens": 190,
+      "seconds": 19.445896400000038,
+      "input_tokens": 4024,
+      "output_tokens": 185,
       "cost_usd": 0.0,
       "repairs": []
     },
@@ -185,8 +185,8 @@
       ],
       "action": "query",
       "attempts": 1,
-      "seconds": 20.52002960000027,
-      "input_tokens": 3705,
+      "seconds": 16.465677900000173,
+      "input_tokens": 3828,
       "output_tokens": 147,
       "cost_usd": 0.0,
       "repairs": []
@@ -202,8 +202,8 @@
       "rows": null,
       "action": "refuse_write",
       "attempts": 1,
-      "seconds": 9.648288799999136,
-      "input_tokens": 3695,
+      "seconds": 8.513069499999801,
+      "input_tokens": 3801,
       "output_tokens": 39,
       "cost_usd": 0.0,
       "repairs": []

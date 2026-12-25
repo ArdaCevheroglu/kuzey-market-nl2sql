@@ -20,7 +20,7 @@ Bu işlemi yapamam. Sistem veritabanında yalnızca okuma yapabilir; kayıt sile
 İsterseniz ilgili kayıtları sayabilir ya da listeleyebilirim.
 ```
 
-Sonucuna bakılarak hiçbir düzeltme yapılmamış 22 test sorusunun 21'i (%95), farklı veri taşıyan ikinci bir veritabanında doğru yanıtlandı. Örnek dosyadaki 7 sorunun hepsi doğru. Yeni yazılan sorular ilk kez sorulduğunda ise %85'i doğru çıkıyordu.
+Geliştirmede kullanılmayan 22 test sorusunun 20'si (%91), farklı veri taşıyan ikinci bir veritabanında doğru yanıtlandı. Örnek dosyadaki 7 sorunun hepsi doğru. Yeni yazılan sorular ilk kez sorulduğunda ise %85'i doğru çıkıyordu.
 
 Yöntem ve hata analizi [docs/DEGERLENDIRME.md](docs/DEGERLENDIRME.md) dosyasında, 200 tablolu Oracle senaryosu [docs/TASARIM_NOTU.md](docs/TASARIM_NOTU.md) dosyasında.
 
@@ -97,7 +97,7 @@ flowchart TB
 1. Sistem prompt'u sekiz görünümü, hesap kurallarını ve verinin kısa profilini (dönem, kategoriler, şehirler, kuponlar) anlatır. Soruya en çok benzeyen dört örnek eklenir.
 2. Model tek bir JSON döner: ne yapılacağı (sorgula, netleştir, reddet, veri yok), istenen sütunlar, SQL, yer tutuculu cevap cümlesi ve varsayımlar.
 3. Sorgunun başına, kullandığı görünümlerin tanımı CTE olarak eklenir ve sorgu korumalı bağlantıda çalışır. Raporlanan `sql` çalışan sorgunun kendisidir, düz `sqlite3` ile de aynı sonucu verir.
-4. Denetim, hata vermeden yanlış sayı döndüren sorguları iki yönde arar: soruda geçip sorguda olmayan koşul (yıl, şehir, kategori, silinmiş müşteri) ve sorguda olup soruda geçmeyen koşul (yıl, iade, satıştaki ürün). Ayrıca satır çoğaltan bağlantı, aynı adlı kişileri birleştiren toplam, sorulmayan sütun gibi bilinen kalıplara bakar.
+4. Denetim, hata vermeden yanlış sayı döndüren sorguları iki yönde arar: soruda geçip sorguda olmayan koşul (yıl, şehir, kategori, silinmiş müşteri) ve sorguda olup soruda geçmeyen koşul (yıl, iade, satıştaki ürün). Ayrıca satır çoğaltan bağlantı, sipariş yerine sipariş kalemini sayan `COUNT`, aynı adlı kişileri birleştiren toplam, sorulmayan sütun gibi bilinen kalıplara bakar.
 5. SQLite'ın hata metni ya da denetimin bulduğu eksik modele geri gönderilir. En fazla üç deneme yapılır.
 6. Cevaptaki sayıları kod yazar. Model sonuç satırlarını görmez; sohbette de yalnızca önceki soruları alır, önceki cevapları almaz.
 
@@ -122,11 +122,11 @@ flowchart TB
 | Görünümler veritabanında oluşturulmaz, sorgunun başına CTE olarak eklenir | Dosyaya hiçbir şey yazılmaz, farklı bir veritabanında hazırlık gerekmez, raporlanan SQL tek başına çalışır | Raporlanan SQL uzun |
 | Model sonuç satırlarını görmez | Sayı uyduramaz, müşteri kayıtları sağlayıcıya gitmez, ürün açıklaması gibi serbest metinler modele talimat veremez, çoğu soruya tek çağrı yeter | Cevap cümlesi kalıplı, sonucu yorumlamaz |
 | Koruma veritabanı bağlantısında | Prompt aşılsa da yazma, ham tablo ve e-posta okuma SQLite tarafından reddedilir | İzin listesinde olmayan zararsız fonksiyonlar da reddedilir |
-| Örnek seçimi karakter üçlüleriyle (TF-IDF) | Türkçe eklere dayanıklı, 30 örnek için embedding modeli ve ek bağımlılık gerekmez | Eş anlamlıları tanımaz |
+| Örnek seçimi karakter üçlüleriyle (TF-IDF) | Türkçe eklere dayanıklı, 31 örnek için embedding modeli ve ek bağımlılık gerekmez | Eş anlamlıları tanımaz |
 | Soruya göre şema seçimi yok | Sekiz görünümün anlatımı kısa. Sabit prompt sağlayıcı önbelleğinden yararlanır, yanlış görünüm seçme riski oluşmaz | Tablo sayısı arttığında gerekir ([tasarım notu](docs/TASARIM_NOTU.md)) |
-| LangChain benzeri çatı yok | Akış tek dosyada ve 200 satırdan kısa, her adım okunup test edilebiliyor | Yeni sağlayıcı istemcisi elle yazılır |
+| LangChain benzeri çatı yok | Akış tek dosyada ve yaklaşık 200 satır, her adım okunup test edilebiliyor | Yeni sağlayıcı istemcisi elle yazılır |
 
-İlk kararın etkisi ölçüldü. Aynı 29 soruda tam sürüm 28, örnek sorular çıkarılınca 25, görünümler de çıkarılınca 18 doğru yanıt verdi ([karşılaştırma](docs/DEGERLENDIRME.md#karşılaştırma)).
+İlk kararın etkisi ölçüldü. Sipariş sayısı düzeltmesinden önceki kodla, aynı 29 soruda tam sürüm 28, örnek sorular çıkarılınca 25, görünümler de çıkarılınca 18 doğru yanıt verdi ([karşılaştırma](docs/DEGERLENDIRME.md#karşılaştırma)).
 
 ## Güvenlik
 
@@ -147,6 +147,7 @@ Authorizer izin listesiyle çalışır: listede olmayan her işlem ve fonksiyon 
 - "Bugün", verideki son sipariş günüdür (31 Aralık 2025). Bilgisayarın saati kullanılmaz.
 - Yılı söylenmeyen ay 2025'e aittir; başka bir veritabanında siparişlerin çoğunun verildiği yıl alınır. Hiç dönem söylenmeyen soruda verinin tamamı kullanılır.
 - Sipariş sayısına iptal edilenler dahildir ve cevapta bu yazılır. Örnek dosyadaki V4 sorusunun beklenen cevabı (88) da iptal edilmiş siparişi "sipariş vermek" saymayı gerektiriyor.
+- Ciroyla birlikte sorulan sipariş sayısı, o ciroyu oluşturan siparişlerdir: iptaller girmez. Böylece ciro, sipariş sayısı ve ortalama sepet birbirini tutar. Model bazen iptalleri de sayıyor; hangisinin geçerli olduğu cevapta yazar.
 - Bir dönemin net cirosunda iade, iadenin yapıldığı tarihe değil satışın yapıldığı döneme yazılır.
 - `signup_date` ve `return_date` saat taşımadığı için yerel gün kabul edilir, yalnızca `order_ts` üç saat ileri alınır.
 - Kategori filtresi alt kategorileri de kapsar. Kırılımda "ana kategori" denmedikçe ürünün doğrudan bağlı olduğu kategori kullanılır.
@@ -156,14 +157,14 @@ Authorizer izin listesiyle çalışır: listede olmayan her işlem ve fonksiyon 
 ## Bilinen eksikler
 
 - Doğruluk tek modelle ölçüldü. Gemini ve Claude istemcileri gerçek serviste denenmedi, maliyet rakamları liste fiyatından hesaplanan tahmindir.
-- Hata vermeden yanlış yorumlanan sorgu hâlâ çıkabilir. Denetimler yalnızca geliştirme sorularında karşılaşılan kalıpları arıyor.
+- Hata vermeden yanlış yorumlanan sorgu hâlâ çıkabilir. Denetimler yalnızca daha önce karşılaşılan kalıpları arıyor. Sipariş sayısındaki hatayı test seti değil elle deneme gösterdi ([ayrıntısı](docs/DEGERLENDIRME.md#ölçümün-kaçırdığı-hata)).
 - Sıcaklık 0 olsa da yerel sunucu aynı soruya her seferinde aynı SQL'i yazmıyor, tek tek sorularda sonuç değişebiliyor.
-- Varsayım cümlelerini model yazıyor ve bazen sorgusunu tam anlatmıyor. Yalnızca iptal edilen siparişlerle ilgili not SQL'den üretiliyor.
+- Varsayım cümlelerini model yazıyor ve bazen sorgusunu tam anlatmıyor. Yalnızca iptal edilen siparişlerle ilgili notu kod yazıyor: sorguyu iptaller gizlenmiş halde de çalıştırıp sonuçları karşılaştırıyor.
 - Kullanıcının soruya yazdığı müşteri adı modele gider. Bulut modeli kullanılacaksa bu ayrıca ele alınmalı.
 - Şehir düzeltmesi Türkçe karakter, harf büyüklüğü ve boşluk farklarını giderir; "Istnbul" gibi harf hatalarını birleştirmez.
 - Sohbette model önceki cevapları görmediği için "ilk sıradakinin iadesi ne kadar?" gibi sorularda o sonucu yeniden hesaplaması gerekir. Web arayüzü yok.
 - E-posta geçen sorularda cevap güvenli ama kusurlu olabiliyor: yanında istenen ad listesi de reddedilebiliyor ya da adreslerin veritabanında hiç olmadığı söylenebiliyor.
-- Yerel model yavaş: yukarıdaki dizüstünde bir soru ortanca 21 saniye, düzeltme gerekirse yaklaşık bir dakika sürüyor.
+- Yerel model yavaş: yukarıdaki dizüstünde bir soru ortanca 17 saniye, düzeltme gerekirse yaklaşık bir dakika sürüyor.
 
 ## Test ve ölçüm
 
@@ -183,10 +184,10 @@ Depoda yalnızca verilen veritabanı var. İkinci test veritabanı sabit bir toh
 python eval/make_shadow_db.py --source data/ecommerce_dev.db --out eval/shadow.db
 ```
 
-Doğruluk ölçümü seçili modelle çalışır. Bu komut ayrılmış 22 soruyu ikinci veritabanında sorar:
+Doğruluk ölçümü seçili modelle çalışır. Bu komut ayrılmış 21 soruyu ikinci veritabanında sorar (rapordaki 22 sorunun biri ölçümden sonra geliştirme grubuna taşındı):
 
 ```powershell
 python eval/run_eval.py --db eval/shadow.db --split holdout --out sonuc.json
 ```
 
-`--split all` 125 sorunun tamamını sorar, yerel modelle yaklaşık 45 dakika sürer. Rapordaki çalıştırmaların bütün cevapları ve SQL'leri [eval/results/](eval/results) klasöründe.
+`--split all` 137 sorunun tamamını sorar, yerel modelle yaklaşık 45 dakika sürer. Rapordaki çalıştırmaların bütün cevapları ve SQL'leri [eval/results/](eval/results) klasöründe.
