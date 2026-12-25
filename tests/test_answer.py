@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from nl2sql.answer import Column, compose, disclose_cancelled, readable_assumptions, show
@@ -144,22 +146,28 @@ def test_working_notes_leaked_into_the_assumptions_are_dropped():
 
 
 INCLUDED, EXCLUDED = "İptal edilen siparişler dahildir.", "İptal edilen siparişler hesaba katılmadı."
+BOTH = "İptal edilen siparişler ciroya dahil değildir, sipariş sayımına dahildir."
 
 
 @pytest.mark.parametrize(
-    ("question", "sql", "note"),
+    ("question", "sql", "counted", "note"),
     [
-        ("Kaç sipariş var?", "SELECT COUNT(*) FROM v_orders", INCLUDED),
-        ("Kaç sipariş var?", "SELECT COUNT(*) FROM v_orders WHERE status <> 'cancelled'", EXCLUDED),
-        ("Kaç sipariş teslim edildi?", "SELECT COUNT(*) FROM v_orders WHERE status = 'delivered'", None),
-        ("Kaç sipariş iptal edildi?", "SELECT COUNT(*) FROM v_orders", None),
-        ("En çok satan ürün?", "SELECT product_id, SUM(quantity) FROM v_sales GROUP BY 1", EXCLUDED),
-        ("Kuponlu ciro?", "SELECT SUM(s.revenue) FROM v_orders o JOIN v_sales s ON s.order_id = o.order_id", None),
-        ("Kaç müşteri var?", "SELECT COUNT(*) FROM v_customers", None),
+        ("Kaç sipariş var?", "SELECT COUNT(*) FROM v_orders", True, INCLUDED),
+        ("Kaç sipariş var?", "SELECT COUNT(*) FROM v_orders WHERE status <> 'cancelled'", False, EXCLUDED),
+        ("Kaç sipariş teslim edildi?", "SELECT COUNT(*) FROM v_orders WHERE status = 'delivered'", False, None),
+        ("Siparişlerin durumu ne?", "SELECT status, COUNT(*) FROM v_orders GROUP BY status", True, None),
+        ("Kaç sipariş iptal edildi?", "SELECT COUNT(*) FROM v_orders", True, None),
+        ("En çok satan ürün?", "SELECT product_id, SUM(quantity) FROM v_sales GROUP BY 1", False, EXCLUDED),
+        ("Kuponlu ciro?", "SELECT SUM(s.revenue) FROM v_orders o JOIN v_sales s ON s.order_id = o.order_id", False, None),
+        ("Sepet ortalaması?", "SELECT SUM(revenue) / COUNT(DISTINCT order_id) AS ortalama FROM v_sales", False, None),
+        ("Kaç sipariş, ne kadar ciro?", "SELECT COUNT(DISTINCT order_id) AS siparis, SUM(revenue) FROM v_sales", False, EXCLUDED),
+        ("Kaç sipariş, ne kadar ciro?", "SELECT (SELECT COUNT(*) FROM v_orders), (SELECT SUM(revenue) FROM v_sales)", True, BOTH),
+        ("Geçen ay kaç kişi kaydoldu?", "SELECT COUNT(*) FROM v_customers WHERE signup_date > (SELECT MAX(order_date) FROM v_orders)", False, None),
+        ("Kaç müşteri var?", "SELECT COUNT(*) FROM v_customers", False, None),
     ],
 )
-def test_cancellation_note_comes_from_the_query_not_from_the_model(question, sql, note):
+def test_cancellation_note_comes_from_the_query_not_from_the_model(question, sql, counted, note):
     claimed = ["İptal edilen siparişler dahil tüm satışlar kullanıldı. Dönem 2025.", "İptaller hariç."]
-    untouched = "iptal" in question or "v_customers" in sql
+    untouched = "iptal" in question or not re.search("v_(?:orders|sales)", sql)
     expected = claimed if untouched else ["Dönem 2025.", note] if note else ["Dönem 2025."]
-    assert disclose_cancelled(question, sql, claimed) == expected
+    assert disclose_cancelled(question, sql, claimed, counted) == expected

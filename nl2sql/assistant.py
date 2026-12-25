@@ -159,10 +159,25 @@ class Assistant:
         return problems
 
     def _write_answer(self, plan: Plan, result: Result, reply: Reply) -> None:
+        counted = self._counts_cancelled(plan.sql, result)
         result, note = self._settle_ties(plan.sql, result)
-        assumptions = disclose_cancelled(reply.question, plan.sql, readable_assumptions(plan.assumptions))
+        assumptions = disclose_cancelled(reply.question, plan.sql, readable_assumptions(plan.assumptions), counted)
         reply.action, reply.sql, reply.rows = plan.action, result.sql, result.rows
         reply.answer = compose(plan.answer, plan.columns, assumptions, result, note)
+
+    def _counts_cancelled(self, sql: str, result: Result) -> bool:
+        """Sorguyu iptal edilen siparişler gizlenmiş halde de çalıştırır. Sonuç değişiyorsa hesaba katılmışlardır.
+
+        SQL metnine bakmak yetmiyor: v_sales'e JOIN iptalleri düşürür, LEFT JOIN düşürmez.
+        """
+        if "v_orders" not in sql:
+            return False
+        without = re.sub(r"\bv_orders\b", "iptalsiz", sql)
+        try:
+            hidden = self._db.run(f"WITH iptalsiz AS (SELECT * FROM v_orders WHERE status <> 'cancelled') SELECT * FROM ({without})")
+        except (QueryError, ForbiddenQuery):
+            return False
+        return sorted(map(str, hidden.rows)) != sorted(map(str, result.rows))
 
     def _settle_ties(self, sql: str, result: Result) -> tuple[Result, str]:
         """'En çok ...' sorusunda LIMIT'in hemen dışında eşit değerli kayıt kaldıysa bunu cevaba taşır.

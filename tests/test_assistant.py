@@ -52,6 +52,40 @@ def test_incomplete_query_is_sent_back_once(db):
     assert reply.attempts == 2 and reply.rows == [[2850]]
 
 
+def test_order_lines_reported_as_orders_are_sent_back(db):
+    query = "SELECT COUNT({}) AS siparis_sayisi, ROUND(SUM(revenue), 2) AS ciro FROM v_sales WHERE order_month = '2025-11'"
+    columns = [("siparis_sayisi", "count"), ("ciro", "money")]
+    lines, orders = (plan(query.format(counted), answer="{siparis_sayisi} sipariş, ciro {ciro}.", columns=columns) for counted in ("*", "DISTINCT order_id"))
+    reply = Assistant(db, FakeLLM(lines, orders)).ask("Kasım ayında kaç sipariş aldık, ciro ne kadar?")
+    assert reply.attempts == 2 and reply.rows == [[351, 903496.39]]
+    assert reply.answer == "351 sipariş, ciro 903.496,39 TL.\nVarsayım: İptal edilen siparişler hesaba katılmadı."
+
+
+BOTH = "İptal edilen siparişler ciroya dahil değildir, sipariş sayımına dahildir."
+JOINED = "SELECT COUNT(DISTINCT o.order_id) AS siparis, SUM(s.revenue) AS ciro FROM v_orders o {} v_sales s ON s.order_id = o.order_id"
+
+
+@pytest.mark.parametrize(
+    ("query", "count", "note"),
+    [
+        ("SELECT (SELECT COUNT(*) FROM v_orders) AS siparis, (SELECT SUM(revenue) FROM v_sales) AS ciro", 2850, BOTH),
+        (JOINED.format("LEFT JOIN"), 2850, BOTH),
+        (JOINED.format("JOIN"), 2637, "İptal edilen siparişler hesaba katılmadı."),
+        ("SELECT COUNT(*) AS siparis, SUM(tutar) AS ciro FROM v_orders JOIN (SELECT order_id, SUM(revenue) AS tutar FROM v_sales GROUP BY order_id) s "
+         "ON v_orders.order_id = s.order_id", 2637, "İptal edilen siparişler hesaba katılmadı."),
+    ],
+)
+def test_the_note_says_whether_cancelled_orders_were_counted(db, query, count, note):
+    reply = Assistant(db, FakeLLM(plan(query, columns=[("siparis", "count"), ("ciro", "money")]))).ask("Kaç sipariş aldık, ciro ne kadar?")
+    assert reply.rows[0][0] == count and reply.answer.endswith(f"Varsayım: {note}")
+
+
+def test_no_note_when_orders_are_read_only_for_the_date(db):
+    last_month = "(SELECT strftime('%Y-%m', MAX(order_date), 'start of month', '-1 month') FROM v_orders)"
+    query = f"SELECT COUNT(*) AS n FROM v_customers WHERE is_deleted = 0 AND substr(signup_date, 1, 7) = {last_month}"
+    assert Assistant(db, FakeLLM(plan(query, answer="{n} müşteri."))).ask("Geçen ay kaç müşteri kaydoldu?").answer == "4 müşteri."
+
+
 def test_undeclared_columns_are_sent_back(db):
     declared = [("sehir", "text")]
     wide = plan("SELECT city AS sehir, COUNT(*) AS adet FROM v_orders GROUP BY city ORDER BY 2 DESC LIMIT 1", answer="{sehir}", columns=declared)

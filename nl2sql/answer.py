@@ -125,21 +125,22 @@ def split_sentences(text: str) -> list[str]:
     return re.split(r"(?<=[.!?])\s+", text.strip())
 
 
-def disclose_cancelled(question: str, sql: str, assumptions: list[str]) -> list[str]:
+def disclose_cancelled(question: str, sql: str, assumptions: list[str], counted: bool) -> list[str]:
     """İptal edilen siparişlerin hesaba girip girmediğini modelin beyanından değil, sorgunun kendisinden yazar.
 
-    Model bu konuda sorgusuyla çelişen cümleler kurabiliyor. Ciro için not gerekmez: iptallerin girmediği
-    şirketin ciro tanımında zaten var.
+    counted: iptaller gizlenince sonuç değişiyor, yani hesaba girmişler. Model bu konuda sorgusuyla çelişen
+    cümleler kurabiliyor. Yalnızca ciro sorulduğunda not gerekmez: iptallerin girmediği şirketin tanımında var.
     """
     if "iptal" in fold(question) or not re.search(r"\bv_(?:sales|orders)\b", sql):
         return assumptions
     kept = [" ".join(s for s in split_sentences(text) if "iptal" not in fold(s)) for text in assumptions]
-    if "v_sales" in sql:
-        note = "" if re.search(r"\b(?:revenue|refund_amount)\b", sql) else "İptal edilen siparişler hesaba katılmadı."
-    elif re.search(r"status\s*(?:<>|!=)\s*'cancelled'", sql):
+    revenue = re.search(r"\b(?:revenue|refund_amount)\b", sql)
+    order_count = re.search(r"\bAS\s+\w*siparis", sql, re.IGNORECASE)
+    note = ""
+    if counted and not re.search(r"\bstatus\b", sql):
+        note = "İptal edilen siparişler ciroya dahil değildir, sipariş sayımına dahildir." if revenue else "İptal edilen siparişler dahildir."
+    elif not counted and ("v_sales" in sql and (order_count or not revenue) or re.search(r"status\s*(?:<>|!=)\s*'cancelled'", sql)):
         note = "İptal edilen siparişler hesaba katılmadı."
-    else:
-        note = "" if re.search(r"\bstatus\b", sql) else "İptal edilen siparişler dahildir."
     return [text for text in [*kept, note] if text]
 
 

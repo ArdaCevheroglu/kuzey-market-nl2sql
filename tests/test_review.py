@@ -153,6 +153,30 @@ def test_averages_are_taken_over_the_unit_that_was_asked():
     assert not problems("Aylık ortalama ciro?", per_month)
 
 
+@pytest.mark.parametrize(
+    ("sql", "wrong"),
+    [
+        ("SELECT COUNT(*) AS siparis_sayisi, SUM(revenue) AS ciro FROM v_sales", True),
+        ("SELECT o.city, COUNT(o.order_id) AS siparis_sayisi, SUM(s.revenue) AS ciro FROM v_orders o "
+         "JOIN v_sales s ON o.order_id = s.order_id GROUP BY o.city", True),
+        ("SELECT COUNT(*) AS iadeli_siparis_sayisi FROM v_returns", True),
+        ("SELECT COUNT(order_id) AS iptal_siparis FROM v_cancelled_items", True),
+        ("SELECT ROUND(1.0 * SUM(s.quantity) / COUNT(*), 2) AS ortalama FROM v_sales s", True),
+        ("SELECT ROUND(SUM(revenue) / COUNT(order_id), 2) AS ortalama_sepet FROM v_sales", True),
+        ("SELECT COUNT(DISTINCT order_id) AS siparis_sayisi, SUM(revenue) / COUNT(DISTINCT order_id) AS sepet FROM v_sales", False),
+        ("SELECT (SELECT COUNT(*) FROM v_orders) AS siparis_sayisi, (SELECT SUM(revenue) FROM v_sales) AS ciro", False),
+        ("SELECT COUNT(*) AS siparis_sayisi, SUM(tutar) AS ciro FROM (SELECT SUM(revenue) AS tutar FROM v_sales GROUP BY order_id)", False),
+        ("WITH a AS (SELECT city, COUNT(*) AS siparis FROM v_orders GROUP BY city) SELECT a.siparis FROM a JOIN v_sales s ON s.city = a.city", False),
+        ("SELECT COUNT(*) AS siparis_sayisi FROM v_orders WHERE order_id IN (SELECT order_id FROM v_sales WHERE quantity > 3)", False),
+        ("SELECT COUNT(*) AS satir_sayisi FROM v_sales", False),
+        ("SELECT ROUND(1.0 * SUM(quantity) / COUNT(*), 2) AS kayit_basina_iade FROM v_returns", False),
+    ],
+)
+def test_order_lines_are_not_counted_as_orders(sql, wrong):
+    """v_sales'te satır başına bir kalem vardır: Kasım'da 351 siparişin 594 kalemi, sipariş sayısı diye gösterilmişti."""
+    assert bool(problems("Sipariş sayısı ve ciro nedir?", sql)) == wrong
+
+
 def test_a_share_of_all_customers_includes_those_who_never_ordered():
     buyers = "SELECT 100.0 * SUM(n > 1) / COUNT(*) FROM (SELECT customer_id, COUNT(*) AS n FROM v_orders GROUP BY 1) JOIN v_customers c USING (customer_id) {}"
     assert "bütün müşterilerdir" in problems("Müşterilerimizin yüzde kaçı iki kez alışveriş etti?", buyers.format("WHERE is_deleted = 0"))

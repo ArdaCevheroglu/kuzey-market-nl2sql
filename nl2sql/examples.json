@@ -81,6 +81,15 @@
     "assumptions": []
   },
   {
+    "question": "Ağustos ayında kaç sipariş geldi, ciro ve ortalama sepet ne oldu?",
+    "analysis": "Sipariş sayısı ciroyla birlikte soruluyor, ikisi de v_sales'ten. Satır başına bir kalem olduğu için siparişler DISTINCT ile sayılır.",
+    "action": "query",
+    "sql": "SELECT COUNT(DISTINCT order_id) AS siparis_sayisi, ROUND(SUM(revenue), 2) AS ciro, ROUND(SUM(revenue) / COUNT(DISTINCT order_id), 2) AS ortalama_sepet FROM v_sales WHERE order_month = '2025-08'",
+    "columns": [{"name": "siparis_sayisi", "label": "sipariş sayısı", "format": "count"}, {"name": "ciro", "label": "ciro", "format": "money"}, {"name": "ortalama_sepet", "label": "ortalama sepet tutarı", "format": "money"}],
+    "answer": "Ağustos 2025'te {siparis_sayisi} sipariş alındı, ciro {ciro}, ortalama sepet tutarı {ortalama_sepet} oldu.",
+    "assumptions": []
+  },
+  {
     "question": "Ekim ayında günlük ortalama ciro ne kadar?",
     "analysis": "Önce günlere göre topla, sonra günlük toplamların ortalamasını al. Satırların ortalaması sipariş kalemini verirdi.",
     "action": "query",

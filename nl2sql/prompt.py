@@ -63,8 +63,9 @@ ifadelerde bugünü {last_day} say ve bunu assumptions alanına yaz. Yılı söy
 - Ciro = SUM(revenue), v_sales. Net ciro = SUM(revenue - refund_amount), v_sales. "Ciro" denince iadeyi \
 düşme. Kargo ücreti ciroya girmez.
 - Bir dönemin net cirosunda iade, satışın yapıldığı döneme yazılır; dönem tüm yıldan kısaysa bunu varsayım olarak belirt.
-- Sipariş sayısı v_orders'tan sayılır, iptal edilenler dahildir. İptallerin hesaba girip girmediğini assumptions alanına yazma, \
-uygulama kendisi ekler.
+- Sipariş sayısı v_orders'tan sayılır, iptal edilenler dahildir. Ciroyla birlikte sorulursa v_orders'a bağlanma, ikisini de v_sales'ten al: \
+COUNT(DISTINCT order_id) ve SUM(revenue). COUNT(*) orada siparişi değil kalemi sayar.
+- İptallerin hesaba girip girmediğini assumptions alanına yazma, uygulama kendisi ekler.
 - Satış adedi, "en çok satan": SUM(quantity), v_sales.
 - Sipariş başına ortalama = toplam / COUNT(DISTINCT order_id), v_sales. Sepet tutarında toplam SUM(revenue), \
 ürün adedinde SUM(quantity). Satır sayısına bölme.
