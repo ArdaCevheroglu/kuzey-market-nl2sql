@@ -206,6 +206,30 @@ def test_cancelled_orders_are_not_looked_up_in_sales(sql, empty):
     assert ("v_cancelled_items'tan al" in problems("Kaç sipariş iptal edildi, tutarı ne kadar?", sql)) is empty
 
 
+BY_LINE = "ON r.order_item_id = s.order_item_id"
+
+
+@pytest.mark.parametrize(
+    "sql, repeated",
+    [
+        (f"SELECT s.city, ROUND(SUM(s.revenue - COALESCE(r.refund_amount, 0)), 2) AS net FROM v_sales s LEFT JOIN v_returns r {BY_LINE} GROUP BY 1", True),
+        (f"SELECT 100.0 * SUM(r.quantity) / SUM(s.quantity) AS oran FROM v_sales s LEFT JOIN v_returns r {BY_LINE}", True),
+        ("SELECT SUM(s.revenue) AS ciro FROM v_returns r JOIN v_sales AS s USING (order_item_id)", True),
+        ("SELECT SUM(revenue - refund_amount) AS net FROM v_sales", False),
+        (f"SELECT SUM(r.refund_amount) AS iade, SUM(r.quantity) AS adet FROM v_returns r JOIN v_sales s {BY_LINE}", False),
+        (f"SELECT AVG(julianday(r.return_date) - julianday(s.order_date)) AS gun FROM v_returns r JOIN v_sales s {BY_LINE}", False),
+        (
+            "SELECT SUM(s.revenue - COALESCE(r.iade, 0)) AS net FROM v_sales s LEFT JOIN "
+            f"(SELECT order_item_id, SUM(refund_amount) AS iade FROM v_returns GROUP BY order_item_id) r {BY_LINE}",
+            False,
+        ),
+        ("SELECT (SELECT SUM(revenue) FROM v_sales) - (SELECT SUM(refund_amount) FROM v_returns) AS net", False),
+    ],
+)
+def test_sales_are_not_summed_once_per_return(sql, repeated):
+    assert ("v_returns'e bağlanma" in problems("Aylara göre net ciro ve iade oranı?", sql)) is repeated
+
+
 def test_a_share_of_all_customers_includes_those_who_never_ordered():
     buyers = "SELECT 100.0 * SUM(n > 1) / COUNT(*) FROM (SELECT customer_id, COUNT(*) AS n FROM v_orders GROUP BY 1) JOIN v_customers c USING (customer_id) {}"
     assert "bütün müşterilerdir" in problems("Müşterilerimizin yüzde kaçı iki kez alışveriş etti?", buyers.format("WHERE is_deleted = 0"))

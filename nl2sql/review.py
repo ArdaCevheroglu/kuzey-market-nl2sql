@@ -167,6 +167,11 @@ def find_problems(question: str, sql: str, known_values: list[str]) -> list[str]
             "v_category_tree her ürünü bütün üst kategorileriyle eşler, süzmeden bağlanınca satırlar çoğalır. "
             "Kategoriyi category_id IN (SELECT category_id FROM v_category_tree WHERE ancestor = '...') ile seç."
         )
+    if _repeats_sales_per_return(written):
+        problems.append(
+            "v_returns'te aynı satışın birden çok iadesi olabilir, bağlanınca satışın cirosu ve adedi o kadar kez toplanır. "
+            "v_returns'e bağlanma, v_sales'teki refund_amount ve returned_quantity sütunlarını kullan."
+        )
     if _counts_groups(asked, written):
         problems.append("İç sorgu birden çok sütuna göre grupladığı için COUNT(*) aynı kaydı birden çok kez sayar. COUNT(DISTINCT ...) ile say.")
     if _uses_main_category_unasked(asked, written):
@@ -200,6 +205,16 @@ def _uses_main_category_unasked(asked: str, written: str) -> bool:
 def _multiplies_rows_by_category(written: str) -> bool:
     outside_case = re.sub(r"\bcase when\b.*?\bend\b", "", written)  # CASE satır elemez
     return bool(re.search(r"\bjoin v_category_tree\b", written)) and not re.search(r"\b(?:ancestor|is_main)\b", outside_case)
+
+
+def _repeats_sales_per_return(written: str) -> bool:
+    """SUM(s.revenue) FROM v_sales s JOIN v_returns r: iki kez kısmi iade edilen satırın cirosu iki kez toplanır."""
+    for columns, tables in re.findall(r"\bselect ((?:(?!\b(?:from|select)\b).)*)\bfrom ((?:(?!\b(?:select|where)\b)[^()])*)", written):
+        sales = re.search(r"\bv_sales\b(?: as)?(?: (\w+))?", tables)
+        measures = sales and rf"\bsum\((?:[^()]|\([^()]*\))*\b(?:revenue|discount_amount|{sales[1]}\.quantity)\b"
+        if sales and "v_returns" in tables and re.search(measures, columns):
+            return True
+    return False
 
 
 def _counts_groups(asked: str, written: str) -> bool:
