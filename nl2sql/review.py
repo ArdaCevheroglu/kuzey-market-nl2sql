@@ -122,6 +122,12 @@ _LIMIT_ON_TOTAL = (
     rf"{_BALANCED}\border by\b{_BALANCED}\blimit (?!1\b)\d"
 )
 
+# v_sales iptal edilen siparişleri içermez. Onlarla birleştirilince hata vermeden 0 ya da NULL döner.
+_CANCELLED = r"\bstatus ?(?:=|in ?\() ?'cancelled'"
+_CANCELLED_IN_SALES = (
+    rf"\bv_sales\b{_BALANCED}(?:{_CANCELLED}|(?<!not )\bin ?\( ?select (?:\w+\.)?order_id from v_orders\b[^()]*{_CANCELLED})"
+)
+
 # Soru ne olursa olsun geri gönderilen SQL kalıpları.
 _MISTAKES = (
     (_LIMIT_ON_TOTAL, "Toplama yapan SELECT'te LIMIT etkisizdir. Önce alt sorguda sırala ve LIMIT uygula, sonra dışarıda topla."),
@@ -130,6 +136,10 @@ _MISTAKES = (
         "LEFT JOIN'in ON koşuluna yazılan is_active ya da is_deleted satır elemez. Bu koşulu WHERE'e taşı.",
     ),
     (_NAME_JOIN, "Müşterileri adla eşleştirme, aynı adı taşıyanlar karışır. customer_id ile eşleştir."),
+    (
+        _CANCELLED_IN_SALES,
+        "v_sales'te iptal edilen sipariş yoktur, bu sorgu hep boş döner. İptal edilen siparişlerin tutarını (amount) ve ürünlerini v_cancelled_items'tan al.",
+    ),
     (
         r"^(?=.*\bcity is not null\b).*\bover ?\( ?\)",
         "OVER () toplamına yalnızca WHERE'den kalan satırlar girer, şehri bilinmeyenler paydadan düşer. "

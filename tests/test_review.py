@@ -189,6 +189,23 @@ def test_lines_are_counted_when_the_question_asks_for_lines(question, sql):
     assert not problems(question, sql)
 
 
+@pytest.mark.parametrize(
+    "sql, empty",
+    [
+        ("SELECT COUNT(*) AS iptal, SUM(s.revenue) AS tutar FROM v_orders o JOIN v_sales s ON s.order_id = o.order_id WHERE o.status = 'cancelled'", True),
+        ("SELECT SUM(s.revenue) AS tutar FROM v_sales s JOIN v_orders o ON o.order_id = s.order_id AND o.status = 'cancelled'", True),
+        ("SELECT SUM(revenue) AS tutar FROM v_sales WHERE order_id IN (SELECT order_id FROM v_orders WHERE status = 'cancelled')", True),
+        ("SELECT SUM(c.amount) AS tutar FROM v_orders o JOIN v_cancelled_items c ON c.order_id = o.order_id WHERE o.status = 'cancelled'", False),
+        ("SELECT (SELECT SUM(revenue) FROM v_sales) AS ciro, (SELECT COUNT(*) FROM v_orders WHERE status = 'cancelled') AS iptal", False),
+        ("SELECT SUM(revenue) AS ciro FROM v_sales WHERE order_id NOT IN (SELECT order_id FROM v_orders WHERE status = 'cancelled')", False),
+        ("SELECT COUNT(*) AS iptal FROM v_orders WHERE customer_id IN (SELECT customer_id FROM v_sales) AND status = 'cancelled'", False),
+        ("SELECT o.city, SUM(o.status = 'cancelled') AS iptal FROM v_orders o LEFT JOIN v_sales s ON s.order_id = o.order_id GROUP BY o.city", False),
+    ],
+)
+def test_cancelled_orders_are_not_looked_up_in_sales(sql, empty):
+    assert ("v_cancelled_items'tan al" in problems("Kaç sipariş iptal edildi, tutarı ne kadar?", sql)) is empty
+
+
 def test_a_share_of_all_customers_includes_those_who_never_ordered():
     buyers = "SELECT 100.0 * SUM(n > 1) / COUNT(*) FROM (SELECT customer_id, COUNT(*) AS n FROM v_orders GROUP BY 1) JOIN v_customers c USING (customer_id) {}"
     assert "bütün müşterilerdir" in problems("Müşterilerimizin yüzde kaçı iki kez alışveriş etti?", buyers.format("WHERE is_deleted = 0"))
