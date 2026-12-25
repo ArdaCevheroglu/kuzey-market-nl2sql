@@ -177,6 +177,18 @@ def test_order_lines_are_not_counted_as_orders(sql, wrong):
     assert bool(problems("Sipariş sayısı ve ciro nedir?", sql)) == wrong
 
 
+@pytest.mark.parametrize(
+    ("question", "sql"),
+    [
+        ("Toplam kaç sipariş kalemi satıldı?", "SELECT COUNT(*) AS siparis_kalemi_sayisi FROM v_sales"),
+        ("Siparişlerde toplam kaç satır var?", "SELECT COUNT(*) AS siparis_satiri FROM v_sales"),
+        ("Ortalama kalem tutarı ne kadar?", "SELECT ROUND(AVG(revenue), 2) AS ortalama FROM v_sales"),
+    ],
+)
+def test_lines_are_counted_when_the_question_asks_for_lines(question, sql):
+    assert not problems(question, sql)
+
+
 def test_a_share_of_all_customers_includes_those_who_never_ordered():
     buyers = "SELECT 100.0 * SUM(n > 1) / COUNT(*) FROM (SELECT customer_id, COUNT(*) AS n FROM v_orders GROUP BY 1) JOIN v_customers c USING (customer_id) {}"
     assert "bütün müşterilerdir" in problems("Müşterilerimizin yüzde kaçı iki kez alışveriş etti?", buyers.format("WHERE is_deleted = 0"))

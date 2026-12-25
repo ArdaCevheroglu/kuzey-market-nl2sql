@@ -61,7 +61,12 @@ _TIME_WORD = re.compile(
     rf"\b(?:20\d\d|yil|sene|mevsim|ceyre|hafta|gun|saat|donem|son \d|{fold('|'.join(MONTHS))}|ay(?:da|in\w*|i|a|lar\w*|lik\w*)?\b)"
 )
 
-# Tersi: sorguda ilk kalıp geçiyorsa soruda ikincisi de geçmelidir. Geçmiyorsa sonucu kimsenin istemediği bir koşul değiştiriyordur.
+# Satış, iade ve iptal görünümlerinde bir siparişin birden çok satırı olur. Satır saymak orada sipariş saymak değildir.
+_ROW_COUNT = r"\bcount\((?:\*|(?:\w+\.)?order_id)\)"
+
+_ASKS_LINES = r"\bkalem|\bsatir"
+
+# Tersi: sorguda ilk kalıp geçiyorsa soruda ikincisi de geçmelidir. Geçmiyorsa sonucu kimsenin istemediği bir koşul ya da kalem sayımı değiştiriyordur.
 _UNASKED = (
     (
         r"\brefund_amount\b",
@@ -82,6 +87,19 @@ _UNASKED = (
         _WHOLE_YEAR,
         _TIME_WORD,
         "Soruda dönem geçmiyor ama sorgu tek bir yılı alıyor. Yıl koşulunu kaldır, bütün veriyi kullan.",
+    ),
+    (
+        rf"{_ROW_COUNT} as \w*siparis(?:(?!\b(?:from|select)\b).)*\bfrom (?:(?!\bselect\b)[^()])*\bv_(?:sales|returns|cancelled_items)\b",
+        _ASKS_LINES,
+        "Bu görünümde bir siparişin birden çok satırı olur, COUNT(*) ve COUNT(order_id) satırları sayar. "
+        "Siparişleri COUNT(DISTINCT order_id) ile say.",
+    ),
+    (
+        rf"(?:\bavg\((?:\w+\.)?(?:revenue|quantity)\)|\bsum\([^()<>=]*\)[^(),]*/ ?{_ROW_COUNT})"
+        r"(?:(?!\bfrom\b).)* from (?:(?!\bselect\b|\().)*\bv_sales\b",
+        _ASKS_LINES,
+        "v_sales'te her satır bir sipariş kalemidir; AVG de satır sayısına bölmek de kalem ortalamasını verir. "
+        "Önce sorulan birime (ay, gün, sipariş, müşteri) göre topla, sonra bu toplamların ortalamasını al.",
     ),
 )
 
@@ -104,9 +122,6 @@ _LIMIT_ON_TOTAL = (
     rf"{_BALANCED}\border by\b{_BALANCED}\blimit (?!1\b)\d"
 )
 
-# Satış, iade ve iptal görünümlerinde bir siparişin birden çok satırı olur. Satır saymak orada sipariş saymak değildir.
-_ROW_COUNT = r"\bcount\((?:\*|(?:\w+\.)?order_id)\)"
-
 # Soru ne olursa olsun geri gönderilen SQL kalıpları.
 _MISTAKES = (
     (_LIMIT_ON_TOTAL, "Toplama yapan SELECT'te LIMIT etkisizdir. Önce alt sorguda sırala ve LIMIT uygula, sonra dışarıda topla."),
@@ -115,17 +130,6 @@ _MISTAKES = (
         "LEFT JOIN'in ON koşuluna yazılan is_active ya da is_deleted satır elemez. Bu koşulu WHERE'e taşı.",
     ),
     (_NAME_JOIN, "Müşterileri adla eşleştirme, aynı adı taşıyanlar karışır. customer_id ile eşleştir."),
-    (
-        rf"{_ROW_COUNT} as \w*siparis(?:(?!\b(?:from|select)\b).)*\bfrom (?:(?!\bselect\b)[^()])*\bv_(?:sales|returns|cancelled_items)\b",
-        "Bu görünümde bir siparişin birden çok satırı olur, COUNT(*) ve COUNT(order_id) satırları sayar. "
-        "Siparişleri COUNT(DISTINCT order_id) ile say.",
-    ),
-    (
-        rf"(?:\bavg\((?:\w+\.)?(?:revenue|quantity)\)|\bsum\([^()<>=]*\)[^(),]*/ ?{_ROW_COUNT})"
-        r"(?:(?!\bfrom\b).)* from (?:(?!\bselect\b|\().)*\bv_sales\b",
-        "v_sales'te her satır bir sipariş kalemidir; AVG de satır sayısına bölmek de kalem ortalamasını verir. "
-        "Önce sorulan birime (ay, gün, sipariş, müşteri) göre topla, sonra bu toplamların ortalamasını al.",
-    ),
     (
         r"^(?=.*\bcity is not null\b).*\bover ?\( ?\)",
         "OVER () toplamına yalnızca WHERE'den kalan satırlar girer, şehri bilinmeyenler paydadan düşer. "
