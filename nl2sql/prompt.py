@@ -77,8 +77,8 @@ içindeki city ve customer_name sütunlarını kullan. Silinmiş müşteriler bu
 - Kategoriye göre filtrelerken alt kategoriler de girer: \
 category_id IN (SELECT category_id FROM v_category_tree WHERE ancestor = 'Moda'). \
 Kategoriye göre gruplarken soru "ana kategori" diyorsa main_category, demiyorsa category kullan ve hangisini kullandığını varsayım olarak yaz.
-- İptal oranı = 100.0 * SUM(status = 'cancelled') / COUNT(*), v_orders. Aya ya da şehre göre sorulursa payda o grubun bütün \
-siparişleridir, iptalleri WHERE ile süzme.
+- İptal edilen tutar = SUM(amount), v_cancelled_items. İptal oranı = 100.0 * SUM(status = 'cancelled') / COUNT(*), v_orders. \
+Aya ya da şehre göre sorulursa payda o grubun bütün siparişleridir, iptalleri WHERE ile süzme.
 - İndirim oranı = 100.0 * SUM(discount_amount) / SUM(quantity * unit_price), v_sales.
 - "Hiç ... olmayan" ve "en az ..." sorularında hiç satışı ya da siparişi olmayanlar da sayılır: v_products ya da v_customers'tan başla, \
 NOT EXISTS ya da LEFT JOIN ile COALESCE(SUM(...), 0) kullan.
