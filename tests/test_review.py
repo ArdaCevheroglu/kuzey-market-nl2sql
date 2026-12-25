@@ -272,6 +272,7 @@ def test_customers_are_matched_by_id_not_by_name(condition):
         ("Cironun yüzde kaçı hangi şehirden geliyor?", ["ciro"]),
         ("Şehirlerin cirosu ve toplam içindeki payı nedir?", []),
         ("Hangi şehre kaç TL sattık, toplamın yüzde kaçı?", []),
+        ("Satışlar nasıl gidiyor?", []),  # yüzde istenmiyor, ciro cevabın kendisi
         ("Şehirlere göre satış ne kadar, payı nedir?", []),
     ],
 )

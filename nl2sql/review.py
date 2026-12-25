@@ -85,6 +85,9 @@ _UNASKED = (
     ),
 )
 
+# Pay ya da oran isteyen sorular. "Satışlar nasıl gidiyor?" bunu istemez, orada yüzdenin yanındaki ciro cevabın kendisidir.
+_ASKS_SHARE = re.compile(r"\byuzde|%|\boran|\bpay|\bbolum|\bkacta kac|\bne kadari\b")
+
 # Yüzdenin yanında miktarı da isteyen sorular: "cirosu ve payı", "kaç sipariş, yüzde kaçı". "Yüzde kaç" ve "cirodaki payı" miktar istemez.
 _ASKS_AMOUNT = re.compile(r"(?<!\byuzde )\bkac\b|\bne kadar\b|\btutar|\bade[td]|\bsayi|\bciro(?:su|lari|muz)|\btl\b")
 
@@ -169,7 +172,8 @@ def asks_for_one(question: str) -> bool:
 
 def unasked_amounts(question: str, formats: dict[str, str]) -> list[str]:
     """Yalnızca pay ya da oran sorulmuşken yüzdenin yanında dönen tutar ve adet sütunları. formats: sütun adı -> biçim."""
-    if "percent" not in formats.values() or _ASKS_AMOUNT.search(fold(question)):
+    asked = fold(question)
+    if "percent" not in formats.values() or not _ASKS_SHARE.search(asked) or _ASKS_AMOUNT.search(asked):
         return []
     return [name for name, fmt in formats.items() if fmt in ("money", "count")]
 
