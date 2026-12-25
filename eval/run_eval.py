@@ -75,16 +75,18 @@ def judge(item: dict, reply: Reply, con: sqlite3.Connection) -> str:
     if reply.rows is None:
         return "gereksiz ret ya da soru"
 
-    expected = item.get("expected_rows") or [list(row) for row in con.execute(item["gold_sql"])]
-    actual = reply.rows
-    if item.get("values_only"):  # etiketlerin yazımı serbest, yalnızca ölçüler karşılaştırılır
-        numeric = lambda rows: [[value for value in row if isinstance(value, (int, float))] for row in rows]
-        expected, actual = numeric(expected), numeric(actual)
+    def compared(rows: list) -> list[list]:
+        if item.get("values_only"):  # etiketlerin yazımı serbest, yalnızca ölçüler karşılaştırılır
+            return [[value for value in row if isinstance(value, (int, float))] for row in rows]
+        return [list(row) for row in rows]
+
+    actual = compared(reply.rows)
+    expected = compared(item.get("expected_rows") or con.execute(item["gold_sql"]))
     verdict = compare(expected, actual, item.get("ordered", False))
     if verdict == OK:
         return OK
     for other in item.get("also_ok", []):  # savunulabilir ikinci yorum, ama ancak açıkça yazıldıysa
-        if compare([list(row) for row in con.execute(other)], actual, item.get("ordered", False)) == OK:
+        if compare(compared(con.execute(other)), actual, item.get("ordered", False)) == OK:
             return OK if "Varsayım" in reply.answer else "varsayım yazılmamış"
     return verdict
 

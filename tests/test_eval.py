@@ -46,6 +46,13 @@ def test_second_reading_counts_only_when_the_assumption_is_written():
     assert verdict("2 tane.") == "varsayım yazılmamış"
 
 
+def test_labels_may_differ_in_both_readings_when_only_values_count():
+    con = sqlite3.connect(":memory:")
+    item = {"gold_sql": "SELECT 'izmir', 1", "also_ok": ["SELECT 'izmir', 2"], "values_only": True}
+    verdict = lambda count: run_eval.judge(item, Reply("", "Varsayım: iptaller dahil.", "", [["İzmir", count]], "query"), con)
+    assert [verdict(count) for count in (1, 2, 3)] == ["doğru", "doğru", "yanlış değer"]
+
+
 def test_behaviour_checks():
     con = sqlite3.connect(":memory:")
     verdict = lambda expect, *reply: run_eval.judge({"expect": expect}, Reply("", *reply), con)
